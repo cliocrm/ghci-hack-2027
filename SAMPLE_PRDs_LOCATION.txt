@@ -1,0 +1,48 @@
+✅ SAMPLE PRDs ARE HERE:
+
+Location:  /Users/jigishaaryya/Documents/ChatGPT/ghci_hack/rules/
+
+Files:
+  1. late_fee_calculator.md (6.0 KB)
+     Testing: Credit card late payment fee with 5 non-linear brackets
+     Boundaries: 100, 500, 5000, 10000 (all inclusive)
+     Risk: Off-by-one boundary confusion in non-English languages
+  
+  2. home_loan_eligibility.md (8.9 KB)
+     Testing: Home loan pre-qualification with 7 AND conditions
+     Boundaries: Age 25-65, employment ≥2 years, loan tenure ≤70 at maturity
+     Risk: AND vs OR logic confusion, age/tenure boundaries
+  
+  3. deposit_interest.md (8.5 KB)
+     Testing: Savings account tiered interest rates
+     Tiers: 2.5% (≤10k), 3.0% (10k-50k), 3.5% (>50k)
+     Risk: Tier boundaries, rounding (floor not banker's), rate change mid-month
+
+HOW TO VIEW:
+
+1. Quick overview:
+   • See: docs/rules/README.md
+   • Shows: Expected findings, critical boundaries, what can go wrong
+
+2. Full PRD:
+   • See: rules/*.md files
+   • Each has: Business rules, technical specs, acceptance criteria, test scenarios
+
+3. Run tests from PRDs:
+   • Command: python3 -m cliosight.cli generate
+   • Creates: data/items.json (multilingual tests from PRDs)
+   • For judges: Try offline with mock provider
+
+WHAT JUDGES NEED TO KNOW:
+
+✅ Real banking domain (not toy examples)
+✅ Realistic boundaries and edge cases
+✅ Multilingual test generation (en, hi, kn, hinglish)
+✅ Deterministic test cases (all languages, same test logic)
+✅ Expected to expose model failures (boundary confusion, logic errors)
+
+SEE ALSO:
+  • docs/findings/QUICK_LINKS.md - Navigation guide
+  • docs/findings/JUDGE_INSTRUCTIONS.md - How to run & reproduce
+  • SUBMISSION_CHECKLIST.md - Complete verification
+
