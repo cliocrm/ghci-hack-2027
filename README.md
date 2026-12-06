@@ -4,23 +4,20 @@
 
 ## 🎯 For Judges: Quick Start
 
-**Start here**: [docs/findings/JUDGE_INSTRUCTIONS.md](docs/findings/JUDGE_INSTRUCTIONS.md)
+**Start here**: [docs/findings/QUICK_LINKS.md](docs/findings/QUICK_LINKS.md) ← **1-minute navigation guide**
 
-This folder contains everything you need to evaluate Cliosight:
-- **[JUDGE_INSTRUCTIONS.md](docs/findings/JUDGE_INSTRUCTIONS.md)** — How to reproduce results (5 min offline demo)
-- **[SAMPLE_RESULTS.md](docs/findings/SAMPLE_RESULTS.md)** — Real output from the pipeline (no API keys needed)
-- **[JUDGE_RESULTS.md](docs/findings/JUDGE_RESULTS.md)** — Template showing what a full report looks like
-- **[DATA_FORMAT.md](docs/findings/DATA_FORMAT.md)** — How to audit the JSON data files
-- **[README.md](docs/findings/README.md)** — Overview of documentation structure
+Then choose your path:
+- **5 min**: Run offline demo — [JUDGE_INSTRUCTIONS.md](docs/findings/JUDGE_INSTRUCTIONS.md#quick-start-5-minutes-with-mock-provider)
+- **10 min**: See sample output — [SAMPLE_RESULTS.md](docs/findings/SAMPLE_RESULTS.md)
+- **15 min**: Understand evaluation criteria — [JUDGES_CHECKLIST.md](docs/findings/JUDGES_CHECKLIST.md)
 
-**TL;DR**: Run with mock provider offline:
+**TL;DR** (no API keys needed):
 ```bash
 export TARGET_PROVIDER=mock VERIFIER_PROVIDER=mock
-python3 -m cliosight.cli generate
-python3 -m cliosight.cli review --approve
-python3 -m cliosight.cli run
-python3 -m cliosight.cli report
+python3 -m cliosight.cli generate && python3 -m cliosight.cli review --approve && python3 -m cliosight.cli run && python3 -m cliosight.cli report
 ```
+
+Full documentation in `docs/findings/`: [INDEX.md](docs/findings/INDEX.md) for navigation
 
 ---
 
