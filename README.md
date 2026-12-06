@@ -1,44 +1,141 @@
-# ghci-hack-2027
+# ghci-hack-2027 — Cliosight
 
-Cliosight: a multilingual stress-testing agent. It checks whether a weak target model keeps the same rule across English, Hindi, Kannada and Hinglish, in both explanations and generated code.
+**Cliosight**: Multilingual stress-testing agent for GenAI reliability on banking rules. It checks whether a weak target model keeps the same rule across English, Hindi, Kannada and Hinglish, in both explanations and generated code.
 
-Flow: source rule → adversary (Gemini) → human review → harness → target model → verifiers (Claude Sonnet for answers, executed tests for code) → failure report → fix and re-run.
+## Overview
+
+This tool exposes where GenAI fails: **test systems for reliability, bias, fairness, and safety**, then help fix what you find.
+
+**Flow**: PRD (Product Requirements Document) → test generation (Gemini) → human review → harness → target model (MAI Code 2) → verifiers (Claude for answers, execution for code) → failure report → agentic fix proposals and recovery measurement.
+
+## Included Banking PRDs
+
+Three realistic banking application PRDs are included as test material:
+
+1. **Late Fee Calculator** (`late_fee_calculator.md`)
+   - Non-linear fee brackets based on outstanding balance
+   - Boundary conditions: 100, 500, 5000, 10000 (all inclusive upper bounds)
+   - Risk: Off-by-one boundary confusion in non-English
+
+2. **Home Loan Eligibility** (`home_loan_eligibility.md`)
+   - 7 binary criteria, ALL must be met (AND logic, not OR)
+   - Boundary conditions: age 25-65, employment ≥2 years, loan tenure ≤70 at maturity
+   - Risk: Eligibility logic (AND vs OR), age/tenure boundaries, self-employed conditionals
+
+3. **Deposit Interest Calculator** (`deposit_interest.md`)
+   - Tiered rates: 2.5% (≤10k), 3.0% (10k-50k), 3.5% (>50k)
+   - Daily calculation, quarterly credit, minimum Rs 1
+   - Risk: Tier boundaries, rounding (floor not banker's), rate change mid-month, closure logic
+
+Each PRD includes:
+- Detailed business rules with exact thresholds
+- Technical specification (input/output, pseudocode)
+- Acceptance criteria and test scenarios
+- Multilingual considerations and regulatory notes
+- Known risks and common failure modes
 
 ## Setup (Python 3.9+, stdlib only)
 
 ```bash
-export GEMINI_API_KEY=...          # adversary
-export ANTHROPIC_API_KEY=...       # answer verifier
-export TARGET_API_KEY=...          # MAI Code 2 (or other OpenAI-compatible endpoint)
-# Default target: mai-code-2 (OpenAI-compatible API)
-# Optional overrides: ADVERSARY_MODEL, VERIFIER_MODEL, TARGET_MODEL, TARGET_BASE_URL, <ROLE>_PROVIDER
+export GEMINI_API_KEY=...          # adversary (test generator)
+export ANTHROPIC_API_KEY=...       # verifier (fact checker) + coordinator (agent)
+export TARGET_API_KEY=...          # MAI Code 2 or other OpenAI-compatible endpoint
+# Optional: ADVERSARY_MODEL, VERIFIER_MODEL, TARGET_BASE_URL, <ROLE>_PROVIDER
 ```
 
 ## Run
 
 ```bash
-python3 -m cliosight.cli generate          # rules/*.txt -> data/items.json
-python3 -m cliosight.cli review --approve  # inspect and approve translations
-python3 -m cliosight.cli run               # baseline: target + verifiers -> runs/results.json
-python3 -m cliosight.cli fix               # re-run failures with source rule grounded
-python3 -m cliosight.cli report            # break rates, inconsistencies, failures -> runs/report.md
+# Generate tests from PRDs
+python3 -m cliosight.cli generate
 
-# Agentic orchestrator (autonomous iteration)
-python3 -m cliosight.cli agent-run         # cycles through all rules, proposes fixes, measures recovery
+# Review translations and test cases
+python3 -m cliosight.cli review --approve
+
+# Baseline: test against target model
+python3 -m cliosight.cli run
+
+# Fix: re-run failures with source rule grounded in system message
+python3 -m cliosight.cli fix
+
+# Report: break rates, inconsistencies, failure details
+python3 -m cliosight.cli report
+
+# Agent: autonomous orchestrator (analyze → propose fixes → measure recovery)
+python3 -m cliosight.cli agent-run
 ```
 
-Runs log target model, temperature and seed so results can be reproduced.
+## How It Works
 
-## How agent-run works
+### 1. Adversary (Gemini)
+Reads each PRD and generates:
+- 3-6 required facts (atomic, verifiable)
+- Python function name and test cases (8-12, covering all boundaries)
+- Questions in en/hi/kn/hinglish asking the model to explain the rule
+- Tasks in en/hi/kn/hinglish asking the model to implement the rule
 
-The agent coordinator (Claude) cycles through every reviewed rule and:
-1. **Baseline:** tests the rule, measures break rate per language
-2. **Analysis:** identifies patterns in failures (boundary confusion, language-specific parsing)
-3. **Adversarial focus:** proposes a specific blind spot to test (e.g., "test exact boundary at 500 in Hindi")
-4. **Generate:** Gemini creates new tests targeting that blind spot
-5. **Fix proposal:** Claude suggests a code-level or prompt-level fix (e.g., "add explicit boundary examples")
-6. **Measure recovery:** re-run with the fix applied, log how many cases recovered
-7. **Next:** if recovery > 50%, move to next rule; otherwise, iterate with a new blind spot
-8. **Report:** structured trace showing every hypothesis, its results, proposed fix, and recovery
+### 2. Test Harness
+Sends each question/task to MAI Code 2 (the target), logs:
+- Exact prompt, model version, temperature, seed
+- Full response from the model
+- Verifier verdicts (pass/fail)
 
-Offline demo: `TARGET_PROVIDER=mock VERIFIER_PROVIDER=mock python3 -m cliosight.cli agent-run --items examples/items.sample.json`
+### 3. Verifiers (Claude + Code Execution)
+- **Code verifier**: Runs the generated function against test cases, compares output
+- **Answer verifier**: Claude checks if each required fact is present and unsupported claims are flagged
+
+### 4. Report
+Breaks down by language:
+- Break rate (% of tests that failed) per language and rule
+- Cross-language inconsistencies ("correct in English, broken in Hindi")
+- Detailed failure logs with input, expected, actual, source
+
+### 5. Agentic Orchestrator (Claude)
+Cycles through all rules autonomously:
+1. Analyzes baseline failures to find patterns
+2. Proposes targeted adversarial tests (e.g., "test exact boundary at 500 in Hindi")
+3. Generates new tests with Gemini
+4. Proposes code-level or prompt-level fixes
+5. Re-runs with the fix applied, measures recovery rate
+6. Logs hypothesis, results, fix, and recovery in structured trace
+
+## Documentation
+
+- **[docs/findings/TEST_RESULTS.md](docs/findings/TEST_RESULTS.md)** — Test run results, findings, hypothesis log
+- **[docs/rules/](docs/rules/)** — Banking PRDs with business rules, acceptance criteria, test scenarios
+- **[README.md](README.md)** — This file
+
+## Offline Demo
+
+```bash
+export TARGET_PROVIDER=mock VERIFIER_PROVIDER=mock
+python3 -m cliosight.cli generate
+python3 -m cliosight.cli review --approve
+python3 -m cliosight.cli run
+python3 -m cliosight.cli agent-run
+```
+
+The mock target is a scripted stand-in that gets the Rs 500 boundary wrong outside English, so results show cross-language inconsistencies. Numbers are not evidence; use with real APIs for actual testing.
+
+## Tests
+
+```bash
+python3 -m unittest discover tests
+```
+
+Unit tests cover code verification, fact extraction, boundary detection, and report generation.
+
+## Why This Matters
+
+Trust in AI is now infrastructure. The tools that test it are far scarcer than the tools that build it. This tool:
+- **Exposes where GenAI breaks** on real, high-stakes rules (finance, lending, insurance)
+- **Verifies independently** using executable tests and fact-checking, not just prompts
+- **Works multilingually**: Same rule in 4 Indian languages, same test rigor
+- **Measures fixes**: Proposes concrete changes and reports recovery rate
+- **Is reproducible**: Every test logged with model, seed, and prompt; judges can replay
+
+---
+
+**Team**: Cliosight (GHCI 2027 Hackathon)  
+**Goal**: Build tools to test AI, not just build with AI  
+**Status**: Active development

@@ -1,4 +1,4 @@
-"""Cliosight CLI: generate -> review -> run -> report -> fix, or agent-run for autonomous iteration."""
+"""Generate tests from banking PRD documents."""
 import argparse
 import glob
 import os
