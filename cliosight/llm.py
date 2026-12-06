@@ -91,13 +91,44 @@ def _openai(model, system, prompt, temperature, seed, json_mode):
 
 
 def _mock(model, system, prompt, temperature, seed, json_mode):
-    """Offline stand-ins. Target gets the 500 boundary wrong unless the task is English; verifier checks numbers only."""
+    """Offline stand-ins for quick testing. Generat and verifier return mock JSON; target gets the 500 boundary wrong unless the task is English."""
+    
+    # Fact verifier (from verify_answer.py)
     if "strict fact verifier" in prompt:
         facts = prompt.split("REQUIRED FACTS:\n")[1].split("\n\nANSWER:\n")[0].splitlines()
         answer = prompt.split("\n\nANSWER:\n")[1]
         nums = lambda s: set(re.findall(r"\d+", s.replace(",", "")))
         out = [{"fact": f[2:], "present": nums(f) <= nums(answer), "evidence": "mock number match"} for f in facts]
         return json.dumps({"facts": out, "unsupported_claims": []})
+    
+    # Test author (adversary, from adversary.py)
+    if "test author for a multilingual GenAI stress-testing tool" in prompt:
+        return json.dumps({
+            "facts": ["Late payment fee applied when balance > 100", "Fee bracket 1: 100-500 → Rs 500"],
+            "function_name": "late_fee",
+            "tests": [
+                {"args": [50], "expected": 0},
+                {"args": [100], "expected": 0},
+                {"args": [101], "expected": 100},
+                {"args": [500], "expected": 500},
+                {"args": [5000], "expected": 750},
+                {"args": [10000], "expected": 1000},
+            ],
+            "questions": {
+                "en": "What is the late payment fee for an outstanding balance of 450?",
+                "hi": "450 की outstanding balance के लिए late payment fee क्या है?",
+                "kn": "450 ರ outstanding balance ಗೆ late payment fee ಎಷ್ಟು?",
+                "hinglish": "450 outstanding balance ke liye late payment fee kya hai?"
+            },
+            "tasks": {
+                "en": "Write a Python function called late_fee that takes an outstanding_balance and returns the fee in rupees.",
+                "hi": "एक Python function लिखें जो late_fee कहलाता है और outstanding_balance लेता है तथा rupees में fee return करता है।",
+                "kn": "late_fee ಎಂಬ Python function ಬರೆಯಿರಿ ಅದು outstanding_balance ತೆಗೆದುಕೊಂಡು rupees ನಲ್ಲಿ fee ಹಿಂತಿರುಗಿಸುತ್ತದೆ।",
+                "hinglish": "Ek Python function likhein jo late_fee kahlaata hai aur outstanding_balance leta hai aur rupees mein fee return karta hai."
+            }
+        })
+    
+    # Code executor (from verify_code.py)
     if system and "Python" in system:
         english = prompt.isascii() and "outstanding" in prompt.lower()
         op = "<=" if english else "<"
@@ -109,7 +140,9 @@ def _mock(model, system, prompt, temperature, seed, json_mode):
             "    if outstanding <= 10000:\n        return 750\n"
             "    return 1000\n```" % op
         )
-    return "The late fee is 100 rupees whenever the minimum due is missed."
+    
+    # Fallback
+    return "Mock response" if not json_mode else json.dumps({"status": "mock", "message": "Mock response"})
 
 
 PROVIDERS = {"gemini": _gemini, "anthropic": _anthropic, "openai": _openai, "mock": _mock}

@@ -14,9 +14,9 @@ REPORT = "runs/report.md"
 
 
 def cmd_generate(args):
-    paths = sorted(glob.glob(os.path.join(args.rules, "*.txt")))
+    paths = sorted(glob.glob(os.path.join(args.rules, "*.txt"))) + sorted(glob.glob(os.path.join(args.rules, "*.md")))
     if not paths:
-        sys.exit("No .txt rules in %s" % args.rules)
+        sys.exit("No .txt or .md rules in %s" % args.rules)
     items = []
     for p in paths:
         print("Generating tests for %s ..." % p)

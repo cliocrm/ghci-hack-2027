@@ -2,6 +2,28 @@
 
 **Cliosight**: Multilingual stress-testing agent for GenAI reliability on banking rules. It checks whether a weak target model keeps the same rule across English, Hindi, Kannada and Hinglish, in both explanations and generated code.
 
+## 🎯 For Judges: Quick Start
+
+**Start here**: [docs/findings/JUDGE_INSTRUCTIONS.md](docs/findings/JUDGE_INSTRUCTIONS.md)
+
+This folder contains everything you need to evaluate Cliosight:
+- **[JUDGE_INSTRUCTIONS.md](docs/findings/JUDGE_INSTRUCTIONS.md)** — How to reproduce results (5 min offline demo)
+- **[SAMPLE_RESULTS.md](docs/findings/SAMPLE_RESULTS.md)** — Real output from the pipeline (no API keys needed)
+- **[JUDGE_RESULTS.md](docs/findings/JUDGE_RESULTS.md)** — Template showing what a full report looks like
+- **[DATA_FORMAT.md](docs/findings/DATA_FORMAT.md)** — How to audit the JSON data files
+- **[README.md](docs/findings/README.md)** — Overview of documentation structure
+
+**TL;DR**: Run with mock provider offline:
+```bash
+export TARGET_PROVIDER=mock VERIFIER_PROVIDER=mock
+python3 -m cliosight.cli generate
+python3 -m cliosight.cli review --approve
+python3 -m cliosight.cli run
+python3 -m cliosight.cli report
+```
+
+---
+
 ## Overview
 
 This tool exposes where GenAI fails: **test systems for reliability, bias, fairness, and safety**, then help fix what you find.
