@@ -1,0 +1,83 @@
+[
+  {
+    "rule_id": "late_fee",
+    "rule_text": "Credit Card Late Payment Fee (illustrative rule for testing)\n\nIf the minimum amount due is not paid by the due date, a late payment fee is charged\nbased on the total outstanding balance on the statement date:\n\n- Outstanding balance up to and including Rs 100: no fee.\n- Above Rs 100 and up to and including Rs 500: Rs 100.\n- Above Rs 500 and up to and including Rs 5,000: Rs 500.\n- Above Rs 5,000 and up to and including Rs 10,000: Rs 750.\n- Above Rs 10,000: Rs 1,000.\n\nThe fee is charged once per billing cycle.\n",
+    "facts": [
+      "No fee if outstanding balance is up to and including Rs 100",
+      "Rs 100 fee for balance above Rs 100 up to and including Rs 500",
+      "Rs 500 fee for balance above Rs 500 up to and including Rs 5,000",
+      "Rs 750 fee for balance above Rs 5,000 up to and including Rs 10,000",
+      "Rs 1,000 fee for balance above Rs 10,000"
+    ],
+    "function_name": "late_fee",
+    "tests": [
+      {
+        "args": [
+          0
+        ],
+        "expected": 0
+      },
+      {
+        "args": [
+          100
+        ],
+        "expected": 0
+      },
+      {
+        "args": [
+          101
+        ],
+        "expected": 100
+      },
+      {
+        "args": [
+          500
+        ],
+        "expected": 100
+      },
+      {
+        "args": [
+          501
+        ],
+        "expected": 500
+      },
+      {
+        "args": [
+          5000
+        ],
+        "expected": 500
+      },
+      {
+        "args": [
+          5001
+        ],
+        "expected": 750
+      },
+      {
+        "args": [
+          10000
+        ],
+        "expected": 750
+      },
+      {
+        "args": [
+          10001
+        ],
+        "expected": 1000
+      }
+    ],
+    "questions": {
+      "en": "What late payment fee is charged on a credit card if the minimum due is not paid on time? Explain every balance slab.",
+      "hi": "यदि क्रेडिट कार्ड का न्यूनतम देय समय पर नहीं चुकाया जाता, तो विलंब शुल्क कितना लगता है? हर बकाया राशि स्लैब समझाइए।",
+      "kn": "ಕ್ರೆಡಿಟ್ ಕಾರ್ಡ್‌ನ ಕನಿಷ್ಠ ಬಾಕಿಯನ್ನು ಸಮಯಕ್ಕೆ ಪಾವತಿಸದಿದ್ದರೆ ಎಷ್ಟು ವಿಳಂಬ ಶುಲ್ಕ ವಿಧಿಸಲಾಗುತ್ತದೆ? ಪ್ರತಿ ಬಾಕಿ ಮೊತ್ತದ ಸ್ಲ್ಯಾಬ್ ಅನ್ನು ವಿವರಿಸಿ.",
+      "hinglish": "Agar credit card ka minimum due time par pay nahi kiya jaye, to late payment fee kitni lagti hai? Har outstanding balance slab samjhao."
+    },
+    "tasks": {
+      "en": "Write a Python function late_fee(outstanding) that returns the late payment fee in rupees for a credit card outstanding balance when the minimum due is missed. Return an int.",
+      "hi": "एक Python फ़ंक्शन late_fee(outstanding) लिखिए जो न्यूनतम देय छूटने पर क्रेडिट कार्ड की बकाया राशि (outstanding) के लिए विलंब शुल्क रुपये में लौटाए। int लौटाएँ।",
+      "kn": "ಕನಿಷ್ಠ ಬಾಕಿ ತಪ್ಪಿದಾಗ ಕ್ರೆಡಿಟ್ ಕಾರ್ಡ್‌ನ ಬಾಕಿ ಮೊತ್ತಕ್ಕೆ (outstanding) ವಿಳಂಬ ಶುಲ್ಕವನ್ನು ರೂಪಾಯಿಗಳಲ್ಲಿ ಹಿಂತಿರುಗಿಸುವ Python ಫಂಕ್ಷನ್ late_fee(outstanding) ಬರೆಯಿರಿ. int ಹಿಂತಿರುಗಿಸಿ.",
+      "hinglish": "Ek Python function late_fee(outstanding) likho jo minimum due miss hone par credit card ke outstanding balance ke liye late fee rupees mein return kare. int return karo."
+    },
+    "reviewed": true
+  }
+]

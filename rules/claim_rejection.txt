@@ -1,0 +1,15 @@
+Insurance Claim Rejection Criteria (Motor Insurance)
+
+A claim for motor vehicle damage is rejected if any of the following conditions apply:
+
+1. The claim is filed more than 30 days after the date of the accident.
+2. The policyholder was not the authorized driver or was driving under the influence.
+3. The vehicle was being used for commercial purposes (taxi, delivery) while insured as private.
+4. The policyholder failed to lodge an FIR (First Information Report) for a third-party injury or death claim.
+5. The vehicle had not undergone mandatory annual inspection as per traffic regulations.
+6. The claim arises from wear and tear, mechanical failure, or electrical malfunction (not accident-related).
+7. The sum insured is less than the actual claim amount and the policyholder did not opt for coverage extension.
+
+If the policyholder's negligence directly caused the accident (e.g. hitting a stationary vehicle parked legally),
+the claim may be settled at 75% of the assessed damage.
+If a third party is 50% or more responsible, the claim is settled after recovery from the third-party insurer.

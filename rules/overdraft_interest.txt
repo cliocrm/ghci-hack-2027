@@ -1,0 +1,15 @@
+Overdraft Facility Interest Rate
+
+An overdraft is a short-term credit facility that allows a customer to withdraw more than the account balance.
+Interest is charged only on the overdrawn amount, calculated on a daily basis.
+
+Interest rates (annual):
+- Overdrawn amount up to and including Rs 50,000: 12% per annum.
+- Overdrawn amount above Rs 50,000 and up to and including Rs 200,000: 11% per annum.
+- Overdrawn amount above Rs 200,000: 10% per annum.
+
+Interest is charged at the end of each calendar month based on the average daily overdraft balance for that month.
+Formula: (Average daily overdraft amount × Rate × Days in month) / (100 × 365)
+
+Overdraft must be repaid in full within 180 days (6 months) of the first overdrawn day.
+If not repaid by day 180, the facility is converted to a personal loan with interest at 15% per annum.
