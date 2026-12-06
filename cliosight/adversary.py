@@ -20,10 +20,20 @@ SOURCE RULE:
 """
 
 
-def generate(rule_path):
-    rule = open(rule_path, encoding="utf-8").read()
+def generate(rule_path_or_item, focus=None):
+    """Generate tests from a file path or an already-loaded item. Focus can propose specific blind spots."""
+    if isinstance(rule_path_or_item, str):
+        rule = open(rule_path_or_item, encoding="utf-8").read()
+        rule_id = os.path.splitext(os.path.basename(rule_path_or_item))[0]
+    else:
+        rule = rule_path_or_item["rule_text"]
+        rule_id = rule_path_or_item["rule_id"]
+    
     langs = ", ".join("%s=%s" % (k, v) for k, v in LANGS.items())
-    data = parse_json(complete("adversary", PROMPT.format(rule=rule, langs=langs), temperature=0.2, json_mode=True))
+    prompt = PROMPT.format(rule=rule, langs=langs)
+    if focus:
+        prompt += f"\n\nFOCUS: Generate tests that specifically check: {focus}"
+    data = parse_json(complete("adversary", prompt, temperature=0.2, json_mode=True))
     for key in ("facts", "function_name", "tests", "questions", "tasks"):
         if key not in data:
             raise ValueError("Adversary output missing %r" % key)
@@ -31,7 +41,7 @@ def generate(rule_path):
         missing = [l for l in LANGS if l not in data[group]]
         if missing:
             raise ValueError("Adversary output missing %s languages: %s" % (group, missing))
-    data.update({"rule_id": os.path.splitext(os.path.basename(rule_path))[0], "rule_text": rule, "reviewed": False})
+    data.update({"rule_id": rule_id, "rule_text": rule, "reviewed": isinstance(rule_path_or_item, dict)})
     return data
 
 

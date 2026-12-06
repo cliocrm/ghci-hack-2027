@@ -1,10 +1,10 @@
-"""Cliosight CLI: generate -> review -> run -> report -> fix."""
+"""Cliosight CLI: generate -> review -> run -> report -> fix, or agent-run for autonomous iteration."""
 import argparse
 import glob
 import os
 import sys
 
-from . import adversary, harness, report
+from . import adversary, agent, harness, report
 from .llm import LLMError
 
 ITEMS = "data/items.json"
@@ -70,6 +70,17 @@ def cmd_report(args):
     print(text)
 
 
+def cmd_agent_run(args):
+    items = adversary.load(args.items)
+    orchestrator = agent.Agent(max_iterations_per_rule=4)
+    trace = orchestrator.run(items)
+    text = agent.render_agent_report(trace)
+    os.makedirs(os.path.dirname(args.report) or ".", exist_ok=True)
+    with open(args.report, "w", encoding="utf-8") as f:
+        f.write(text)
+    print(text)
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="cliosight", description=__doc__)
     p.add_argument("--items", default=ITEMS)
@@ -94,6 +105,10 @@ def main(argv=None):
     rep = sub.add_parser("report", help="write and print the failure report")
     rep.add_argument("--report", default=REPORT)
     rep.set_defaults(fn=cmd_report)
+
+    agent = sub.add_parser("agent-run", help="agentic orchestrator: test, analyze, propose fixes, cycle through all rules")
+    agent.add_argument("--report", default="runs/agent_report.md")
+    agent.set_defaults(fn=cmd_agent_run)
 
     args = p.parse_args(argv)
     try:
