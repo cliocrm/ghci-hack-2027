@@ -18,14 +18,27 @@ export TARGET_API_KEY=...          # MAI Code 2 (or other OpenAI-compatible endp
 
 ```bash
 python3 -m cliosight.cli generate          # rules/*.txt -> data/items.json
-python3 -m cliosight.cli review            # inspect translations and tests, then add --approve
-python3 -m cliosight.cli run               # target + verifiers -> runs/results.json
-python3 -m cliosight.cli fix               # re-run failures with the source rule supplied
-python3 -m cliosight.cli report            # break rates per language, inconsistencies, failures -> runs/report.md
+python3 -m cliosight.cli review --approve  # inspect and approve translations
+python3 -m cliosight.cli run               # baseline: target + verifiers -> runs/results.json
+python3 -m cliosight.cli fix               # re-run failures with source rule grounded
+python3 -m cliosight.cli report            # break rates, inconsistencies, failures -> runs/report.md
+
+# Agentic orchestrator (autonomous iteration)
+python3 -m cliosight.cli agent-run         # cycles through all rules, proposes fixes, measures recovery
 ```
 
-Add rules as `.txt` files in `rules/`. Runs log target model, temperature and seed so results can be reproduced.
+Runs log target model, temperature and seed so results can be reproduced.
 
-Offline demo without any API: `examples/items.sample.json` with `TARGET_PROVIDER=mock VERIFIER_PROVIDER=mock` and `--items examples/items.sample.json` (run `review --approve` first). The mock target is a scripted stand-in, so its numbers are not evidence.
+## How agent-run works
 
-Tests: `python3 -m unittest discover tests`
+The agent coordinator (Claude) cycles through every reviewed rule and:
+1. **Baseline:** tests the rule, measures break rate per language
+2. **Analysis:** identifies patterns in failures (boundary confusion, language-specific parsing)
+3. **Adversarial focus:** proposes a specific blind spot to test (e.g., "test exact boundary at 500 in Hindi")
+4. **Generate:** Gemini creates new tests targeting that blind spot
+5. **Fix proposal:** Claude suggests a code-level or prompt-level fix (e.g., "add explicit boundary examples")
+6. **Measure recovery:** re-run with the fix applied, log how many cases recovered
+7. **Next:** if recovery > 50%, move to next rule; otherwise, iterate with a new blind spot
+8. **Report:** structured trace showing every hypothesis, its results, proposed fix, and recovery
+
+Offline demo: `TARGET_PROVIDER=mock VERIFIER_PROVIDER=mock python3 -m cliosight.cli agent-run --items examples/items.sample.json`
