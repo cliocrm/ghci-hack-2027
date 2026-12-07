@@ -2,6 +2,20 @@
 
 **Cliosight**: Multilingual stress-testing agent for GenAI reliability on banking rules. It checks whether a weak target model keeps the same rule across English, Hindi, Kannada and Hinglish, in both explanations and generated code.
 
+Summary.         
+AI coding assistants ship code faster than humans can review it. Under tight deadlines, software professionals often work and prompt in local languages. We therefore propose a multilingual agentic tool that tests whether a model gets security, logic, and reasoning requirements right in English, Hindi, Kannada, and Hinglish, then helps fix what breaks. It has two verification modes: answer verification, which checks the model's explanation against the source rule, and code verification, which runs the model's generated function against predefined tests. A shared test harness runs both.
+
+
+Outline of the solution.   
+	•	Problem: The same rule asked in English, Hindi, Kannada or Hinglish may be preserved in one response and changed in another.    
+	•	Harm: A wrong explanation misleads people, and wrong code misapplies the rule every time it runs.     
+	•	Solution: An agentic workflow where specialised agents plan, probe, verify, and report, with deterministic tests as the final judge. This tool checks whether a model keeps the same rule across all four languages.   
+	•	Doc-grounded testing: most tools check generic bugs. Few auto-generate tests from specific, private, or newer docs to find where a model's knowledge is missing.      
+	•	Flow: Source rule → adversary → bilingual review → test harness → target model → verifiers → failure report.      
+	•	Impact: Useful for teams in banking, insurance, government services, and edtech, where one rule mistranslated or miscoded affects many people. Inclusive, private and scalable to other Indian and international languages. The data sources can also be extended to images (for OCR), plain images, audio, and video. For this prototype, we will try to cover text from files and HTML apart from code.     
+	•	Unfair advantages: Blind-spot map plus fix, local open-source targets and an agentic version of the workflow.    
+While our prototype will try to cover everything mentioned above, we will start with the base pipeline using lighter frameworks in a lean tech stack. The full design uses multi-model tiers in the adversary and verifier; the prototype starts with a single model in each.    
+
 ## 🎯 For Judges: Quick Start
 
 **Start here**: [docs/findings/QUICK_LINKS.md](docs/findings/QUICK_LINKS.md) ← **1-minute navigation guide**
