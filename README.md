@@ -76,6 +76,17 @@ export TARGET_API_KEY=...          # MAI Code 2 or other OpenAI-compatible endpo
 # Optional: ADVERSARY_MODEL, VERIFIER_MODEL, TARGET_BASE_URL, <ROLE>_PROVIDER
 ```
 
+## Local UI
+
+The CLI is unchanged. A local page runs the same steps and lets you choose the adversary and verifier models first.
+
+```bash
+python3 -m cliosight.cli ui
+# optional: python3 -m cliosight.cli ui --open
+```
+
+Open http://127.0.0.1:8765. Pick a listed model or a custom id for each role, then generate, review, run, and report from the page. Choices are saved in `runs/ui_config.json` and applied as `ADVERSARY_PROVIDER`, `ADVERSARY_MODEL`, `VERIFIER_PROVIDER`, and `VERIFIER_MODEL` for that server process only. Use **Use offline mocks** when you have no API keys. The target model still comes from `TARGET_PROVIDER` and `TARGET_MODEL`.
+
 ## Run
 
 ```bash

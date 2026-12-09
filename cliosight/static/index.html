@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cliosight</title>
+  <style>
+    :root {
+      --paper: #f4efe6;
+      --ink: #1c1915;
+      --muted: #6f675e;
+      --line: #e0d5c6;
+      --card: #fffdf8;
+      --teal: #0e6b56;
+      --teal-deep: #083f33;
+      --clay: #9a3412;
+      --fail: #9f1239;
+      --shadow: 0 1px 0 rgba(28, 25, 21, 0.04);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top left, rgba(14, 107, 86, 0.08), transparent 28rem),
+        var(--paper);
+      font: 16px/1.5 "Avenir Next", "Segoe UI", sans-serif;
+    }
+    header, .models, .toolbar, .target-wrap { width: min(1120px, calc(100% - 2rem)); margin: 0 auto; }
+    header { padding: 2.2rem 0 1rem; }
+    .kicker {
+      margin: 0;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      font-size: 0.72rem;
+      color: var(--teal);
+      font-weight: 700;
+    }
+    h1, h2, h3 { font-family: Palatino, "Iowan Old Style", Georgia, serif; font-weight: 600; }
+    h1 { margin: 0; font-size: 2.6rem; letter-spacing: -0.03em; }
+    .lede { margin: 0.35rem 0 0; max-width: 42rem; color: var(--muted); }
+    .models { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    .card, .panel, aside {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+    }
+    .card { padding: 1rem 1.1rem 1.15rem; }
+    .card h2 { margin: 0 0 0.2rem; font-size: 1.35rem; }
+    .role { margin: 0 0 0.8rem; color: var(--muted); font-size: 0.92rem; }
+    label { display: block; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; margin: 0.7rem 0 0.3rem; }
+    select, input, button { font: inherit; }
+    select, input {
+      width: 100%;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink);
+      border-radius: 10px;
+      padding: 0.55rem 0.7rem;
+    }
+    .row { display: grid; grid-template-columns: 1fr 1.4fr; gap: 0.6rem; }
+    .hint { min-height: 1.4rem; margin: 0.55rem 0 0; font-size: 0.85rem; color: var(--muted); }
+    .hint.warn { color: var(--clay); }
+    .hint.ok { color: var(--teal-deep); }
+    .toolbar { display: flex; gap: 0.5rem; align-items: center; margin: 1rem auto; flex-wrap: wrap; }
+    button {
+      border: 0;
+      border-radius: 999px;
+      padding: 0.55rem 0.95rem;
+      background: var(--teal);
+      color: white;
+      cursor: pointer;
+    }
+    button.secondary { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+    button:disabled { opacity: 0.55; cursor: wait; }
+    .layout { width: min(1120px, calc(100% - 2rem)); margin: 0 auto 2rem; display: grid; grid-template-columns: 1.5fr 0.8fr; gap: 1rem; }
+    .panel { padding: 1rem 1.1rem 1.2rem; }
+    .steps { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 1rem; }
+    .steps button[aria-selected="true"] { background: var(--teal-deep); }
+    .target-wrap { margin-bottom: 1rem; color: var(--muted); font-size: 0.88rem; }
+    .item, .result { border-top: 1px solid var(--line); padding: 0.8rem 0; }
+    .item h3 { margin: 0; }
+    .meta { color: var(--muted); font-size: 0.85rem; }
+    .pass { color: var(--teal-deep); font-weight: 700; }
+    .fail { color: var(--fail); font-weight: 700; }
+    ul { margin: 0.4rem 0 0; padding-left: 1.1rem; }
+    pre, .markdown {
+      white-space: pre-wrap;
+      word-break: break-word;
+      font: 0.82rem/1.45 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    }
+    aside { padding: 1rem; min-height: 16rem; }
+    aside h2 { margin: 0 0 0.6rem; font-size: 1.2rem; }
+    #log { margin: 0; max-height: 32rem; overflow: auto; }
+    table { width: 100%; border-collapse: collapse; margin: 0.6rem 0 1rem; font-size: 0.92rem; }
+    th, td { border-bottom: 1px solid var(--line); text-align: left; padding: 0.35rem 0.4rem; vertical-align: top; }
+    .status { margin-left: auto; color: var(--muted); font-size: 0.85rem; }
+    .hidden { display: none; }
+    @media (max-width: 800px) {
+      .models, .layout, .row { grid-template-columns: 1fr; }
+      h1 { font-size: 2.1rem; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <p class="kicker">Multilingual reliability bench</p>
+    <h1>Cliosight</h1>
+    <p class="lede">The CLI is still there. This page runs the same pipeline and lets you choose which model writes the tests and which model checks the answers.</p>
+  </header>
+
+  <section class="models">
+    <article class="card">
+      <h2>Adversary</h2>
+      <p class="role">Writes facts, questions, tasks, and executable tests from each banking rule.</p>
+      <label for="adversary-choice">Model</label>
+      <select id="adversary-choice"></select>
+      <div id="adversary-custom" class="row hidden">
+        <div>
+          <label for="adversary-provider">Provider</label>
+          <select id="adversary-provider"></select>
+        </div>
+        <div>
+          <label for="adversary-model">Model id</label>
+          <input id="adversary-model" spellcheck="false" placeholder="gemini-2.5-flash">
+        </div>
+      </div>
+      <p id="adversary-hint" class="hint"></p>
+    </article>
+    <article class="card">
+      <h2>Verifier</h2>
+      <p class="role">Checks whether an answer contains the required facts. Code is still executed locally.</p>
+      <label for="verifier-choice">Model</label>
+      <select id="verifier-choice"></select>
+      <div id="verifier-custom" class="row hidden">
+        <div>
+          <label for="verifier-provider">Provider</label>
+          <select id="verifier-provider"></select>
+        </div>
+        <div>
+          <label for="verifier-model">Model id</label>
+          <input id="verifier-model" spellcheck="false" placeholder="claude-sonnet-4-5">
+        </div>
+      </div>
+      <p id="verifier-hint" class="hint"></p>
+    </article>
+  </section>
+
+  <div class="toolbar">
+    <button id="save" type="button">Save model choices</button>
+    <button id="mocks" class="secondary" type="button">Use offline mocks</button>
+    <span id="save-status" class="status"></span>
+  </div>
+  <p id="target" class="target-wrap"></p>
+
+  <div class="layout">
+    <main class="panel">
+      <div class="steps" role="tablist">
+        <button type="button" data-step="generate" aria-selected="true">1 Generate</button>
+        <button type="button" data-step="review" aria-selected="false">2 Review</button>
+        <button type="button" data-step="run" aria-selected="false">3 Run</button>
+        <button type="button" data-step="report" aria-selected="false">4 Report</button>
+      </div>
+
+      <section id="step-generate">
+        <h2>Generate tests</h2>
+        <p class="meta">Reads every .md and .txt rule, using the adversary selected above.</p>
+        <ul id="rules"></ul>
+        <div class="toolbar"><button id="generate" type="button">Generate</button></div>
+      </section>
+
+      <section id="step-review" class="hidden">
+        <h2>Review</h2>
+        <p class="meta">Check translations and boundaries before anything is sent to the target model.</p>
+        <div id="items"></div>
+        <div class="toolbar"><button id="approve" type="button">Approve all</button></div>
+      </section>
+
+      <section id="step-run" class="hidden">
+        <h2>Run harness</h2>
+        <p class="meta">Sends reviewed items to the target. The verifier model checks answers. Code is executed, not judged by a model.</p>
+        <div class="row">
+          <div>
+            <label for="temperature">Temperature</label>
+            <input id="temperature" type="number" min="0" max="2" step="0.1" value="0">
+          </div>
+          <div>
+            <label for="seed">Seed</label>
+            <input id="seed" type="number" step="1" value="0">
+          </div>
+        </div>
+        <div class="toolbar">
+          <button id="run" type="button">Run</button>
+          <button id="fix" class="secondary" type="button">Re-run failures with source rule</button>
+        </div>
+        <p id="score" class="meta"></p>
+        <div id="results"></div>
+      </section>
+
+      <section id="step-report" class="hidden">
+        <h2>Report</h2>
+        <div class="toolbar">
+          <button id="report" type="button">Write report</button>
+          <button id="agent" class="secondary" type="button">Agent run</button>
+        </div>
+        <div id="report-view" class="markdown"></div>
+      </section>
+    </main>
+    <aside>
+      <h2>Activity</h2>
+      <pre id="log">Waiting.</pre>
+    </aside>
+  </div>
+
+  <script>
+    const state = { config: null };
+
+    function esc(value) {
+      return String(value == null ? "" : value).replace(/[&<>"']/g, (ch) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
+      }[ch]));
+    }
+
+    async function getJSON(url) {
+      const response = await fetch(url);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || response.statusText);
+      return data;
+    }
+
+    async function postJSON(url, body) {
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || response.statusText);
+      return data;
+    }
+
+    function providers(select) {
+      select.innerHTML = "";
+      for (const [id, meta] of Object.entries(state.config.providers)) {
+        const option = document.createElement("option");
+        option.value = id;
+        option.textContent = meta.label;
+        select.appendChild(option);
+      }
+    }
+
+    function fillRole(role) {
+      const info = state.config[role];
+      const select = document.getElementById(role + "-choice");
+      const provider = document.getElementById(role + "-provider");
+      providers(provider);
+      select.innerHTML = "";
+      let matched = false;
+      for (const choice of info.choices) {
+        const option = document.createElement("option");
+        option.value = choice.provider + "|" + choice.model;
+        option.textContent = choice.label + " · " + choice.model;
+        if (choice.provider === info.provider && choice.model === info.model) {
+          option.selected = true;
+          matched = true;
+        }
+        select.appendChild(option);
+      }
+      const custom = document.createElement("option");
+      custom.value = "custom";
+      custom.textContent = "Custom model id";
+      select.appendChild(custom);
+      if (!matched) {
+        select.value = "custom";
+        provider.value = state.config.providers[info.provider] ? info.provider : "gemini";
+        document.getElementById(role + "-model").value = info.model;
+      }
+      toggleCustom(role);
+      setHint(role);
+    }
+
+    function toggleCustom(role) {
+      const custom = document.getElementById(role + "-choice").value === "custom";
+      document.getElementById(role + "-custom").classList.toggle("hidden", !custom);
+    }
+
+    function readRole(role) {
+      const selected = document.getElementById(role + "-choice").value;
+      if (selected !== "custom") {
+        const parts = selected.split("|");
+        return { provider: parts[0], model: parts.slice(1).join("|") };
+      }
+      return {
+        provider: document.getElementById(role + "-provider").value,
+        model: document.getElementById(role + "-model").value.trim()
+      };
+    }
+
+    function setHint(role) {
+      const selection = readRole(role);
+      const provider = state.config.providers[selection.provider];
+      const key = provider && provider.key;
+      const hint = document.getElementById(role + "-hint");
+      let text = "Will call " + selection.provider + " / " + (selection.model || "…");
+      hint.className = "hint";
+      if (selection.provider === "mock") {
+        text += ". No API key. Offline stand-in, not evidence.";
+      } else if (key && !state.config.keys[key]) {
+        text += ". " + key + " is not set in this server process.";
+        hint.className = "hint warn";
+      } else if (key) {
+        text += ". " + key + " is set.";
+        hint.className = "hint ok";
+      }
+      hint.textContent = text;
+    }
+
+    function renderRules() {
+      const rules = state.config.rules || [];
+      document.getElementById("rules").innerHTML = rules.length
+        ? rules.map((name) => "<li>" + esc(name) + "</li>").join("")
+        : "<li>No rules found in the rules folder.</li>";
+    }
+
+    function renderItems(payload) {
+      const root = document.getElementById("items");
+      if (!payload.items.length) {
+        root.innerHTML = "<p class='meta'>No generated items yet.</p>";
+        return;
+      }
+      root.innerHTML = payload.items.map((item) => {
+        const questions = Object.entries(item.questions || {}).map(([lang, text]) =>
+          "<li><strong>" + esc(lang) + "</strong> " + esc(text) + "</li>").join("");
+        return "<article class='item'><h3>" + esc(item.rule_id) + "</h3><p class='meta'>" +
+          (item.reviewed ? "Reviewed" : "Not reviewed") + " · " + esc(item.function_name) +
+          " · " + item.test_count + " tests</p><ul>" +
+          (item.facts || []).map((fact) => "<li>" + esc(fact) + "</li>").join("") +
+          "</ul><ul>" + questions + "</ul></article>";
+      }).join("");
+    }
+
+    function renderResults(payload) {
+      document.getElementById("score").textContent = payload.records.length
+        ? payload.passed + " passed, " + payload.failed + " failed"
+        : "No results yet.";
+      document.getElementById("results").innerHTML = payload.records.map((row) =>
+        "<div class='result'><strong>" + esc(row.rule_id) + "</strong> " +
+        esc(row.lang) + " / " + esc(row.kind) + " <span class='" + (row.pass ? "pass" : "fail") + "'>" +
+        (row.pass ? "PASS" : "FAIL") + "</span><div class='meta'>" + esc(row.detail) + "</div></div>"
+      ).join("");
+    }
+
+    function renderMarkdown(markdown) {
+      const view = document.getElementById("report-view");
+      if (!markdown) {
+        view.textContent = "No report yet.";
+        return;
+      }
+      const lines = markdown.split("\n");
+      let html = "";
+      let i = 0;
+      while (i < lines.length) {
+        if (lines[i].startsWith("|")) {
+          const rows = [];
+          while (i < lines.length && lines[i].startsWith("|")) rows.push(lines[i++]);
+          const parsed = rows.filter((row) => !/^\|\s*-+/.test(row)).map((row) =>
+            row.split("|").slice(1, -1).map((cell) => esc(cell.trim())));
+          html += "<table>" + parsed.map((cells, index) => "<tr>" + cells.map((cell) =>
+            (index === 0 ? "<th>" : "<td>") + cell + (index === 0 ? "</th>" : "</td>")).join("") + "</tr>").join("") + "</table>";
+          continue;
+        }
+        const line = lines[i++];
+        if (!line.trim()) continue;
+        if (line.startsWith("### ")) html += "<h3>" + esc(line.slice(4)) + "</h3>";
+        else if (line.startsWith("## ")) html += "<h2>" + esc(line.slice(3)) + "</h2>";
+        else if (line.startsWith("# ")) html += "<h2>" + esc(line.slice(2)) + "</h2>";
+        else html += "<p>" + esc(line) + "</p>";
+      }
+      view.innerHTML = html;
+    }
+
+    async function refreshPanels() {
+      const items = await getJSON("/api/items");
+      const results = await getJSON("/api/results");
+      const report = await getJSON("/api/report");
+      renderItems(items);
+      renderResults(results);
+      renderMarkdown(report.markdown);
+    }
+
+    function setBusy(busy) {
+      ["generate", "approve", "run", "fix", "report", "agent", "save", "mocks"].forEach((id) => {
+        document.getElementById(id).disabled = busy;
+      });
+    }
+
+    async function poll() {
+      const job = await getJSON("/api/job");
+      document.getElementById("log").textContent = (job.log || (job.running ? "Running…" : "Waiting.")) + (job.error ? "\n" + job.error : "");
+      if (job.running) {
+        setTimeout(poll, 800);
+        return;
+      }
+      setBusy(false);
+      state.config = await getJSON("/api/meta");
+      renderRules();
+      await refreshPanels();
+    }
+
+    async function start(action) {
+      setBusy(true);
+      document.getElementById("save-status").textContent = "";
+      try {
+        await postJSON("/api/config", { adversary: readRole("adversary"), verifier: readRole("verifier") });
+        await postJSON("/api/job", {
+          action: action,
+          temperature: Number(document.getElementById("temperature").value),
+          seed: Number(document.getElementById("seed").value)
+        });
+        poll();
+      } catch (error) {
+        setBusy(false);
+        document.getElementById("log").textContent = error.message;
+      }
+    }
+
+    async function save() {
+      try {
+        const data = await postJSON("/api/config", {
+          adversary: readRole("adversary"),
+          verifier: readRole("verifier")
+        });
+        state.config.keys = data.config.keys;
+        state.config.adversary.provider = data.saved.adversary.provider;
+        state.config.adversary.model = data.saved.adversary.model;
+        state.config.verifier.provider = data.saved.verifier.provider;
+        state.config.verifier.model = data.saved.verifier.model;
+        setHint("adversary");
+        setHint("verifier");
+        document.getElementById("save-status").textContent = "Saved for this server.";
+      } catch (error) {
+        document.getElementById("save-status").textContent = error.message;
+      }
+    }
+
+    function show(step) {
+      ["generate", "review", "run", "report"].forEach((name) => {
+        document.getElementById("step-" + name).classList.toggle("hidden", name !== step);
+      });
+      document.querySelectorAll(".steps button").forEach((button) => {
+        button.setAttribute("aria-selected", button.dataset.step === step ? "true" : "false");
+      });
+    }
+
+    function useMocks() {
+      ["adversary", "verifier"].forEach((role) => {
+        document.getElementById(role + "-choice").value = "mock|mock";
+        toggleCustom(role);
+        setHint(role);
+      });
+      save();
+    }
+
+    async function boot() {
+      state.config = await getJSON("/api/meta");
+      fillRole("adversary");
+      fillRole("verifier");
+      const target = state.config.target;
+      document.getElementById("target").textContent =
+        "Target under test: " + target.provider + " / " + target.model +
+        ". Change it with TARGET_PROVIDER and TARGET_MODEL, then restart the UI. API keys stay in the environment and are never shown here.";
+      renderRules();
+      await refreshPanels();
+      const job = await getJSON("/api/job");
+      if (job.running) {
+        setBusy(true);
+        poll();
+      }
+    }
+
+    ["adversary", "verifier"].forEach((role) => {
+      document.getElementById(role + "-choice").addEventListener("change", () => {
+        toggleCustom(role);
+        setHint(role);
+      });
+      document.getElementById(role + "-provider").addEventListener("change", () => setHint(role));
+      document.getElementById(role + "-model").addEventListener("input", () => setHint(role));
+    });
+    document.getElementById("save").addEventListener("click", save);
+    document.getElementById("mocks").addEventListener("click", useMocks);
+    document.getElementById("generate").addEventListener("click", () => start("generate"));
+    document.getElementById("approve").addEventListener("click", () => start("approve"));
+    document.getElementById("run").addEventListener("click", () => start("run"));
+    document.getElementById("fix").addEventListener("click", () => start("fix"));
+    document.getElementById("report").addEventListener("click", () => start("report"));
+    document.getElementById("agent").addEventListener("click", () => start("agent-run"));
+    document.querySelectorAll(".steps button").forEach((button) => {
+      button.addEventListener("click", () => show(button.dataset.step));
+    });
+    boot().catch((error) => { document.getElementById("log").textContent = error.message; });
+  </script>
+</body>
+</html>

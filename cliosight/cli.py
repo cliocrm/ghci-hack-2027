@@ -70,6 +70,11 @@ def cmd_report(args):
     print(text)
 
 
+def cmd_ui(args):
+    from .web import serve
+    serve(args.host, args.port, open_browser=args.open)
+
+
 def cmd_agent_run(args):
     items = adversary.load(args.items)
     orchestrator = agent.Agent(max_iterations_per_rule=4)
@@ -109,6 +114,12 @@ def main(argv=None):
     agent = sub.add_parser("agent-run", help="agentic orchestrator: test, analyze, propose fixes, cycle through all rules")
     agent.add_argument("--report", default="runs/agent_report.md")
     agent.set_defaults(fn=cmd_agent_run)
+
+    ui = sub.add_parser("ui", help="local web UI with adversary and verifier model choices")
+    ui.add_argument("--host", default="127.0.0.1")
+    ui.add_argument("--port", type=int, default=8765)
+    ui.add_argument("--open", action="store_true", help="open a browser tab")
+    ui.set_defaults(fn=cmd_ui)
 
     args = p.parse_args(argv)
     try:
