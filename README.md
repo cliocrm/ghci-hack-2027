@@ -1,5 +1,7 @@
 # ghci-hack-2027 — Cliosight
 
+The demo write-up of the Aya late-fee run and the finalized model roles is in [README.txt](README.txt).
+
 **Cliosight**: Multilingual stress-testing agent for GenAI reliability on banking rules. It checks whether a weak target model keeps the same rule across English, Hindi, Kannada and Hinglish, in both explanations and generated code.
 
 Summary.         
@@ -14,7 +16,7 @@ Outline of the solution.
 	•	Flow: Source rule → adversary → bilingual review → test harness → target model → verifiers → failure report.      
 	•	Impact: Useful for teams in banking, insurance, government services, and edtech, where one rule mistranslated or miscoded affects many people. Inclusive, private and scalable to other Indian and international languages. The data sources can also be extended to images (for OCR), plain images, audio, and video. For this prototype, we will try to cover text from files and HTML apart from code.     
 	•	Unfair advantages: Blind-spot map plus fix, local open-source targets and an agentic version of the workflow.    
-While our prototype will try to cover everything mentioned above, we will start with the base pipeline using lighter frameworks in a lean tech stack. The full design uses multi-model tiers in the adversary and verifier; the prototype starts with a single model in each.    
+While our prototype will try to cover everything mentioned above, we will start with the base pipeline using lighter frameworks in a lean tech stack. The adversary is two stages, a drafter and a critic, each from a different vendor. The verifier and the dispute audit are two more vendors. A dispute can flag disagreement but cannot upgrade a failure. The target stays one model at a time.    
 
 ## 🎯 For Judges: Quick Start
 
@@ -27,7 +29,7 @@ Then choose your path:
 
 **TL;DR** (no API keys needed):
 ```bash
-export TARGET_PROVIDER=mock VERIFIER_PROVIDER=mock
+export TARGET_PROVIDER=mock VERIFIER_PROVIDER=mock ADVERSARY_PROVIDER=mock CRITIC_PROVIDER=mock DISPUTE_PROVIDER=mock
 python3 -m cliosight.cli generate && python3 -m cliosight.cli review --approve && python3 -m cliosight.cli run && python3 -m cliosight.cli report
 ```
 
@@ -70,22 +72,30 @@ Each PRD includes:
 ## Setup (Python 3.9+, stdlib only)
 
 ```bash
-export GEMINI_API_KEY=...          # adversary (test generator)
-export ANTHROPIC_API_KEY=...       # verifier (fact checker) + coordinator (agent)
-export TARGET_API_KEY=...          # MAI Code 2 or other OpenAI-compatible endpoint
-# Optional: ADVERSARY_MODEL, VERIFIER_MODEL, TARGET_BASE_URL, <ROLE>_PROVIDER
+export GEMINI_API_KEY=...          # adversary drafter (Gemini)
+export OPENAI_API_KEY=...          # critic (OpenAI). Not the target key.
+export ANTHROPIC_API_KEY=...       # verifier (Anthropic) + coordinator (agent)
+export XAI_API_KEY=...            # dispute audit (Grok), on by default
+export TARGET_API_KEY=...          # one target at a time; there is no target queue
+# Defaults: adversary gemini-2.5-flash, critic gpt-4.1, verifier claude-sonnet-4-5,
+#           dispute grok-4.7, target mai-code-2
+# Local Ollama, no keys: set every bench role PROVIDER=ollama and
+#   ADVERSARY_MODEL=nemotron-3-nano:4b CRITIC_MODEL=qwen3:8b
+#   VERIFIER_MODEL=gemma3:4b DISPUTE_MODEL=phi4
+#   TARGET_PROVIDER=ollama TARGET_MODEL=nemotron-3-nano:4b
+#   OLLAMA_BASE_URL=http://127.0.0.1:11434
 ```
 
 ## Local UI
 
-The CLI is unchanged. A local page runs the same steps and lets you choose the adversary and verifier models first.
+The CLI is unchanged. A local page runs the same steps and lets you choose the drafter, critic, and verifier first.
 
 ```bash
 python3 -m cliosight.cli ui
 # optional: python3 -m cliosight.cli ui --open
 ```
 
-Open http://127.0.0.1:8765. Pick a listed model or a custom id for each role, then generate, review, run, and report from the page. Choices are saved in `runs/ui_config.json` and applied as `ADVERSARY_PROVIDER`, `ADVERSARY_MODEL`, `VERIFIER_PROVIDER`, and `VERIFIER_MODEL` for that server process only. Use **Use offline mocks** when you have no API keys. The target model still comes from `TARGET_PROVIDER` and `TARGET_MODEL`.
+Open http://127.0.0.1:8765. Pick a listed model or a custom id for each role, then generate, review, run, and report from the page. Choices are saved in `runs/ui_config.json` and applied as `ADVERSARY_*`, `CRITIC_*`, `VERIFIER_*`, and `DISPUTE_*` for that server process only. Defaults are four vendors: Gemini, OpenAI, Anthropic, and Grok. Use **Use offline mocks** when you have no API keys. The target is still one model from `TARGET_PROVIDER` and `TARGET_MODEL`, and that client is separate from the OpenAI critic. There is no target queue.
 
 ## Run
 
@@ -111,12 +121,14 @@ python3 -m cliosight.cli agent-run
 
 ## How It Works
 
-### 1. Adversary (Gemini)
-Reads each PRD and generates:
+### 1. Adversary, then critic
+The drafter (Gemini 2.5 Flash by default) reads each PRD and generates:
 - 3-6 required facts (atomic, verifiable)
 - Python function name and test cases (8-12, covering all boundaries)
 - Questions in en/hi/kn/hinglish asking the model to explain the rule
 - Tasks in en/hi/kn/hinglish asking the model to implement the rule
+
+The critic (OpenAI GPT-4.1 by default) then checks that draft against the source rule. It may correct a wrong threshold, an inclusive/exclusive mistake, or a translation that changed the meaning. It may not invent numbers that are not in the rule. If the critique fails that check, the draft is kept and the rejection is recorded for review. Human review still freezes the set before anything is sent to the target.
 
 ### 2. Test Harness
 Sends each question/task to MAI Code 2 (the target), logs:
@@ -125,8 +137,9 @@ Sends each question/task to MAI Code 2 (the target), logs:
 - Verifier verdicts (pass/fail)
 
 ### 3. Verifiers (Claude + Code Execution)
-- **Code verifier**: Runs the generated function against test cases, compares output
-- **Answer verifier**: Claude checks if each required fact is present and unsupported claims are flagged
+- **Code verifier**: Runs the generated function against test cases, compares output. A model does not judge code.
+- **Answer verifier**: Claude Sonnet 4.5 checks whether each required fact is present. A deterministic number gate overrides the model when a fact's numbers are missing from the answer, or when the answer introduces numbers that are not in the source rule.
+- **Dispute audit**: On by default, using Grok rather than the verifier's vendor. It can only flag a disagreement. Disagreement is not counted as a pass, and the audit model cannot upgrade a failure. Set `DISPUTE_PROVIDER=off` to skip it.
 
 ### 4. Report
 Breaks down by language:
@@ -152,14 +165,14 @@ Cycles through all rules autonomously:
 ## Offline Demo
 
 ```bash
-export TARGET_PROVIDER=mock VERIFIER_PROVIDER=mock
+export TARGET_PROVIDER=mock VERIFIER_PROVIDER=mock ADVERSARY_PROVIDER=mock CRITIC_PROVIDER=mock DISPUTE_PROVIDER=mock
 python3 -m cliosight.cli generate
 python3 -m cliosight.cli review --approve
 python3 -m cliosight.cli run
 python3 -m cliosight.cli agent-run
 ```
 
-The mock target is a scripted stand-in that gets the Rs 500 boundary wrong outside English, so results show cross-language inconsistencies. Numbers are not evidence; use with real APIs for actual testing.
+The mock target is a scripted stand-in that gets the Rs 500 boundary wrong outside English, so results show cross-language inconsistencies. The mock drafter can also invent a number, in which case the critic rejects that draft and the review step shows the rejection. Numbers are not evidence; use with real APIs for actual testing.
 
 ## Tests
 

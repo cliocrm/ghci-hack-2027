@@ -2,6 +2,20 @@
 
 Document AI model testing results and findings from running Cliosight against each PRD.
 
+## Fresh late-fee run (2026-12-09)
+
+Logged in [fresh_language_log.json](fresh_language_log.json) and summarized in [README.txt](../../README.txt).
+
+This was not a full adversary-critic-verifier pass. The case was written from `rules/late_fee_calculator.md`. Only the target was called. Code was executed locally.
+
+- **Target**: `ollama:aya-expanse:8b`, temperature 0.0, seed 0
+- **Languages**: en, hi, kn, hinglish
+- **Kind**: code only, 10 tests
+- **Result**: English 10/10 pass, Hindi 10/10 pass, Kannada 1/10 pass, Hinglish 2/10 pass
+- **Not called**: Sarvam, Qwen3 8B, Gemma 3 4B, Phi-4
+
+The other PRD rows below are still pending a full bench run.
+
 ## Test Runs
 
 ### Late Fee Calculator

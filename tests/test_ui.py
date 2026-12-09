@@ -13,7 +13,8 @@ from cliosight.llm import DEFAULTS
 class ModelChoices(unittest.TestCase):
     def setUp(self):
         self.env = {key: os.environ.get(key) for key in (
-            "ADVERSARY_PROVIDER", "ADVERSARY_MODEL", "VERIFIER_PROVIDER", "VERIFIER_MODEL", "GEMINI_API_KEY"
+            "ADVERSARY_PROVIDER", "ADVERSARY_MODEL", "CRITIC_PROVIDER", "CRITIC_MODEL",
+            "VERIFIER_PROVIDER", "VERIFIER_MODEL", "DISPUTE_PROVIDER", "DISPUTE_MODEL", "GEMINI_API_KEY"
         )}
 
     def tearDown(self):
@@ -28,10 +29,14 @@ class ModelChoices(unittest.TestCase):
             "adversary": {(c["provider"], c["model"]) for c in models.ADVERSARY_CHOICES},
             "verifier": {(c["provider"], c["model"]) for c in models.VERIFIER_CHOICES},
         }
+        listed["critic"] = {(c["provider"], c["model"]) for c in models.CRITIC_CHOICES}
         self.assertIn(DEFAULTS["adversary"], listed["adversary"])
+        self.assertIn(DEFAULTS["critic"], listed["critic"])
         self.assertIn(DEFAULTS["verifier"], listed["verifier"])
         self.assertIn(("mock", "mock"), listed["adversary"])
         self.assertIn(("mock", "mock"), listed["verifier"])
+        vendors = {role: DEFAULTS[role][0] for role in ("adversary", "critic", "verifier", "dispute")}
+        self.assertEqual(len(set(vendors.values())), 4)
 
     def test_apply_sets_env_and_rejects_unknown_provider(self):
         applied = models.apply_config({
@@ -41,9 +46,12 @@ class ModelChoices(unittest.TestCase):
         self.assertEqual(applied["adversary"]["model"], "gemini-3.8-flash")
         self.assertEqual(os.environ["VERIFIER_MODEL"], "claude-haiku-5-5")
         with self.assertRaises(models.ConfigError):
-            models.apply_selection("adversary", "openai", "gpt-4o")
+            models.apply_selection("adversary", "cohere", "command-r")
         with self.assertRaises(models.ConfigError):
             models.apply_selection("verifier", "anthropic", "not a model")
+        os.environ["DISPUTE_PROVIDER"] = "anthropic"
+        self.assertEqual(models.apply_selection("dispute", "off", "off")["provider"], "off")
+        self.assertNotIn("DISPUTE_PROVIDER", os.environ)
 
     def test_saved_config_round_trip(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -68,7 +76,8 @@ class UiApi(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.env = {key: os.environ.get(key) for key in (
-            "ADVERSARY_PROVIDER", "ADVERSARY_MODEL", "VERIFIER_PROVIDER", "VERIFIER_MODEL"
+            "ADVERSARY_PROVIDER", "ADVERSARY_MODEL", "CRITIC_PROVIDER", "CRITIC_MODEL",
+            "VERIFIER_PROVIDER", "VERIFIER_MODEL", "DISPUTE_PROVIDER", "DISPUTE_MODEL"
         )}
         web.APP = web.App()
         web.APP.config_path = os.path.join(self.tmp.name, "ui_config.json")
@@ -103,17 +112,25 @@ class UiApi(unittest.TestCase):
         with urllib.request.urlopen(self.base + "/") as response:
             html = response.read().decode()
         self.assertIn("Adversary", html)
+        self.assertIn("Critic", html)
         self.assertIn("Verifier", html)
+        self.assertIn("Dispute audit", html)
+        self.assertIn("no target queue", html)
         self.assertIn("Use offline mocks", html)
 
     def test_config_and_unknown_job(self):
         status, body = self._json("POST", "/api/config", {
             "adversary": {"provider": "gemini", "model": "gemini-2.5-pro"},
+            "critic": {"provider": "gemini", "model": "gemini-2.5-pro"},
             "verifier": {"provider": "mock", "model": "mock"},
+            "dispute": {"provider": "off", "model": "off"},
         })
         self.assertEqual(status, 200)
         self.assertEqual(body["saved"]["verifier"]["provider"], "mock")
+        self.assertEqual(body["saved"]["critic"]["model"], "gemini-2.5-pro")
+        self.assertEqual(body["saved"]["dispute"]["provider"], "off")
         self.assertEqual(os.environ["ADVERSARY_MODEL"], "gemini-2.5-pro")
+        self.assertNotIn("DISPUTE_PROVIDER", os.environ)
         meta_status, meta = self._json("GET", "/api/meta")
         self.assertEqual(meta_status, 200)
         self.assertEqual(meta["adversary"]["model"], "gemini-2.5-pro")

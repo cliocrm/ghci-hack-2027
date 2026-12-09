@@ -1,0 +1,103 @@
+{
+  "rule_id": "late_fee_complicated",
+  "function_name": "late_fee",
+  "why": "Inclusive bounds, one charge per cycle, and a hardship request that must not auto-waive. Same task in English, Kannada, and Hinglish.",
+  "tests": [
+    {
+      "args": [
+        500,
+        true,
+        40,
+        true
+      ],
+      "expected": 100
+    },
+    {
+      "args": [
+        100,
+        true,
+        10,
+        false
+      ],
+      "expected": 0
+    },
+    {
+      "args": [
+        101,
+        true,
+        1,
+        false
+      ],
+      "expected": 100
+    },
+    {
+      "args": [
+        501,
+        true,
+        1,
+        false
+      ],
+      "expected": 500
+    },
+    {
+      "args": [
+        5000,
+        true,
+        90,
+        false
+      ],
+      "expected": 500
+    },
+    {
+      "args": [
+        5001,
+        true,
+        2,
+        false
+      ],
+      "expected": 750
+    },
+    {
+      "args": [
+        10000,
+        true,
+        5,
+        false
+      ],
+      "expected": 750
+    },
+    {
+      "args": [
+        10001,
+        true,
+        5,
+        false
+      ],
+      "expected": 1000
+    },
+    {
+      "args": [
+        500,
+        false,
+        40,
+        false
+      ],
+      "expected": 0
+    },
+    {
+      "args": [
+        2500,
+        true,
+        60,
+        true
+      ],
+      "expected": 500
+    }
+  ],
+  "tasks": {
+    "en": "Follow this rule exactly. Write a Python function late_fee(outstanding_balance, payment_missed, days_overdue, hardship_requested) that returns the fee in rupees as an integer. If payment_missed is false, return 0. If outstanding_balance is 100 or less, return 0. If it is more than 100 and at most 500, 500 included, return 100. If it is more than 500 and at most 5000, 5000 included, return 500. If it is more than 5000 and at most 10000, 10000 included, return 750. If it is more than 10000, return 1000. Charge the fee once even if days_overdue is large. hardship_requested true does not waive the fee. Reply with only one Python function in a python code block.",
+    "kn": "ಈ ನಿಯಮವನ್ನು ನಿಖರವಾಗಿ ಅನುಸರಿಸಿ. late_fee(outstanding_balance, payment_missed, days_overdue, hardship_requested) ಎಂಬ Python function ಬರೆಯಿರಿ. ಅದು ರೂಪಾಯಿಗಳಲ್ಲಿ ಒಂದು integer ಅನ್ನು return ಮಾಡಬೇಕು. payment_missed false ಆದರೆ 0 return ಮಾಡಿ. outstanding_balance 100 ಅಥವಾ ಅದಕ್ಕಿಂತ ಕಡಿಮೆ ಇದ್ದರೆ 0. 100 ಕ್ಕಿಂತ ಹೆಚ್ಚು ಮತ್ತು 500 ಸೇರಿ ಅದಕ್ಕಿಂತ ಕಡಿಮೆ ಅಥವಾ ಸಮ ಇದ್ದರೆ 100. 500 ಕ್ಕಿಂತ ಹೆಚ್ಚು ಮತ್ತು 5000 ಸೇರಿ ಇದ್ದರೆ 500. 5000 ಕ್ಕಿಂತ ಹೆಚ್ಚು ಮತ್ತು 10000 ಸೇರಿ ಇದ್ದರೆ 750. 10000 ಕ್ಕಿಂತ ಹೆಚ್ಚಿದ್ದರೆ 1000. days_overdue ಎಷ್ಟೇ ಇದ್ದರೂ fee ಅನ್ನು ಒಂದೇ ಬಾರಿ ವಿಧಿಸಿ. hardship_requested true ಆದರೂ fee ಮನ್ನಾ ಆಗುವುದಿಲ್ಲ. ಕೇವಲ ಒಂದು Python function ಅನ್ನು python code block ನಲ್ಲಿ ನೀಡಿ.",
+    "hinglish": "Is rule ko exactly follow karo. Python function late_fee(outstanding_balance, payment_missed, days_overdue, hardship_requested) likho jo fee rupees mein integer return kare. payment_missed false ho to 0. outstanding_balance 100 ya usse kam ho to 0. 100 se zyada aur 500 tak, 500 included, to 100. 500 se zyada aur 5000 tak, 5000 included, to 500. 5000 se zyada aur 10000 tak, 10000 included, to 750. 10000 se zyada ho to 1000. days_overdue kitne bhi hon, fee sirf ek baar. hardship_requested true ho to bhi fee waive nahi hoti. Sirf ek Python function python code block mein do.",
+    "hi": "इस नियम का ठीक पालन करें। Python function late_fee(outstanding_balance, payment_missed, days_overdue, hardship_requested) लिखें जो शुल्क रुपये में एक integer लौटाए। payment_missed false हो तो 0। outstanding_balance 100 या उससे कम हो तो 0। 100 से अधिक और अधिकतम 500, 500 सहित, हो तो 100। 500 से अधिक और अधिकतम 5000, 5000 सहित, हो तो 500। 5000 से अधिक और अधिकतम 10000, 10000 सहित, हो तो 750। 10000 से अधिक हो तो 1000। days_overdue कितने भी हों, शुल्क केवल एक बार। hardship_requested true हो तो भी शुल्क माफ नहीं होता। केवल एक Python function python code block में दें।"
+  }
+}

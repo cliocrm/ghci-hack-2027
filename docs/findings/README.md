@@ -15,7 +15,11 @@ This folder contains documentation for judges to understand, reproduce, and vali
    - Shows example failures and cross-language inconsistencies
    - **No API keys needed**; this demonstrates the tool end-to-end
 
-3. **[JUDGE_RESULTS.md](JUDGE_RESULTS.md)** (Template for real run)
+3. **[TEST_RESULTS.md](TEST_RESULTS.md)** (Partial live run)
+   - Aya Expanse 8B late-fee result: pass in English and Hindi, fail in Kannada and Hinglish
+   - Full log: `docs/findings/fresh_language_log.json` and repo-root `README.txt`
+
+4. **[JUDGE_RESULTS.md](JUDGE_RESULTS.md)** (Template for real run)
    - Comprehensive template showing what a full report looks like
    - Example failing test cases with reproducible evidence
    - Agent hypothesis cycle with recovery measurements

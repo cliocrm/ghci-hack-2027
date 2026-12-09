@@ -104,6 +104,7 @@ def items_view(path):
                 "test_count": len(item.get("tests", [])),
                 "questions": item.get("questions", {}),
                 "tasks": item.get("tasks", {}),
+                "critique": item.get("critique") or {},
             }
         )
     return {"items": slim, "path": path}
@@ -123,6 +124,7 @@ def results_view(path):
                 "kind": record.get("kind"),
                 "target": record.get("target"),
                 "pass": bool(verdict.get("pass")),
+                "disputed": bool(verdict.get("disputed")),
                 "detail": (verdict.get("detail") or "")[:400],
             }
         )
@@ -161,8 +163,23 @@ def run_action(action, payload):
         approve=True,
     )
     adversary_provider, adversary_model = models.role_config("adversary")
+    critic_provider, critic_model = models.role_config("critic")
     verifier_provider, verifier_model = models.role_config("verifier")
-    print("Using adversary %s/%s and verifier %s/%s" % (adversary_provider, adversary_model, verifier_provider, verifier_model))
+    dispute_provider, dispute_model = models.role_config("dispute")
+    print(
+        "Using adversary %s/%s, critic %s/%s, verifier %s/%s, dispute %s/%s"
+        % (
+            adversary_provider,
+            adversary_model,
+            critic_provider,
+            critic_model,
+            verifier_provider,
+            verifier_model,
+            dispute_provider,
+            dispute_model,
+        )
+    )
+    print("Target is one model, read from TARGET_PROVIDER and TARGET_MODEL.")
     if action == "generate":
         cli.cmd_generate(common)
     elif action == "approve":
@@ -295,7 +312,7 @@ def serve(host="127.0.0.1", port=8765, open_browser=False, block=True, load_conf
     bound = httpd.server_address
     url = "http://%s:%s" % (bound[0], bound[1])
     print("Cliosight UI at %s" % url)
-    print("Adversary and verifier choices apply to this server only. The CLI is unchanged.")
+    print("Drafter, critic, and verifier choices apply to this server only. The target stays one model. The CLI is unchanged.")
     if open_browser:
         webbrowser.open(url)
     if not block:

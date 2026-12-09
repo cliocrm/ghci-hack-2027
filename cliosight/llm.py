@@ -1,8 +1,11 @@
 """Minimal stdlib LLM clients. Roles are configured through environment variables.
 
-ADVERSARY_PROVIDER=gemini     ADVERSARY_MODEL=gemini-2.5-flash   GEMINI_API_KEY
-VERIFIER_PROVIDER=anthropic   VERIFIER_MODEL=claude-sonnet-4-5    ANTHROPIC_API_KEY
-TARGET_PROVIDER=openai        TARGET_MODEL=llama3.2:1b           TARGET_BASE_URL (OpenAI-compatible)
+ADVERSARY_PROVIDER=gemini     ADVERSARY_MODEL=gemini-2.5-flash      GEMINI_API_KEY
+CRITIC_PROVIDER=openai        CRITIC_MODEL=gpt-4.1                 OPENAI_API_KEY
+VERIFIER_PROVIDER=anthropic   VERIFIER_MODEL=claude-sonnet-4-5     ANTHROPIC_API_KEY
+DISPUTE_PROVIDER=grok         DISPUTE_MODEL=grok-4.7               XAI_API_KEY
+TARGET_PROVIDER=openai        TARGET_MODEL=mai-code-2              TARGET_API_KEY + TARGET_BASE_URL
+Bench roles use a different vendor each. The target client is separate and is still one model, not a queue.
 Any role can be set to "mock" to run offline.
 """
 import json
@@ -13,7 +16,9 @@ import urllib.request
 
 DEFAULTS = {
     "adversary": ("gemini", "gemini-2.5-flash"),
+    "critic": ("openai", "gpt-4.1"),
     "verifier": ("anthropic", "claude-sonnet-4-5"),
+    "dispute": ("grok", "grok-4.7"),
     "target": ("openai", "mai-code-2"),
 }
 
@@ -22,12 +27,12 @@ class LLMError(RuntimeError):
     pass
 
 
-def _post(url, payload, headers):
+def _post(url, payload, headers, timeout=180):
     req = urllib.request.Request(
         url, data=json.dumps(payload).encode(), headers={"Content-Type": "application/json", **headers}
     )
     try:
-        with urllib.request.urlopen(req, timeout=180) as resp:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
             return json.loads(resp.read())
     except urllib.error.HTTPError as e:
         raise LLMError("HTTP %s from %s: %s" % (e.code, url.split("?")[0], e.read().decode()[:300]))
@@ -74,25 +79,84 @@ def _anthropic(model, system, prompt, temperature, seed, json_mode):
         raise LLMError("Unexpected Anthropic response: %s" % json.dumps(data)[:300])
 
 
-def _openai(model, system, prompt, temperature, seed, json_mode):
-    base = os.environ.get("TARGET_BASE_URL", "http://localhost:11434/v1").rstrip("/")
+def _chat(model, system, prompt, temperature, seed, json_mode, base, key_name, require_key):
     headers = {}
-    if os.environ.get("TARGET_API_KEY"):
-        headers["Authorization"] = "Bearer " + os.environ["TARGET_API_KEY"]
+    key = os.environ.get(key_name)
+    if require_key:
+        key = _key(key_name)
+    if key:
+        headers["Authorization"] = "Bearer " + key
     messages = ([{"role": "system", "content": system}] if system else []) + [{"role": "user", "content": prompt}]
     body = {"model": model, "messages": messages, "temperature": temperature}
     if seed is not None:
         body["seed"] = seed
-    data = _post(base + "/chat/completions", body, headers)
+    if json_mode:
+        body["response_format"] = {"type": "json_object"}
+    data = _post(base.rstrip("/") + "/chat/completions", body, headers)
     try:
         return data["choices"][0]["message"]["content"]
     except (KeyError, IndexError):
         raise LLMError("Unexpected response: %s" % json.dumps(data)[:300])
 
 
+def _openai(model, system, prompt, temperature, seed, json_mode):
+    return _chat(
+        model, system, prompt, temperature, seed, json_mode,
+        os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1"),
+        "OPENAI_API_KEY",
+        True,
+    )
+
+
+def _grok(model, system, prompt, temperature, seed, json_mode):
+    return _chat(
+        model, system, prompt, temperature, seed, json_mode,
+        os.environ.get("XAI_BASE_URL", "https://api.x.ai/v1"),
+        "XAI_API_KEY",
+        True,
+    )
+
+
+def _ollama(model, system, prompt, temperature, seed, json_mode):
+    """Local OpenAI-compatible Ollama server. No API key. One model is loaded at a time."""
+    base = os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434").rstrip("/")
+    messages = ([{"role": "system", "content": system}] if system else []) + [{"role": "user", "content": prompt}]
+    options = {"temperature": temperature}
+    if seed is not None:
+        options["seed"] = seed
+    body = {"model": model, "messages": messages, "stream": False, "think": False, "options": options}
+    if json_mode:
+        body["format"] = "json"
+    data = _post(base + "/api/chat", body, {}, timeout=900)
+    try:
+        return data["message"]["content"]
+    except KeyError:
+        raise LLMError("Unexpected Ollama response: %s" % json.dumps(data)[:300])
+
+
+def _target(model, system, prompt, temperature, seed, json_mode):
+    """OpenAI-compatible client for the single target. Separate from the OpenAI critic."""
+    return _chat(
+        model, system, prompt, temperature, seed, False,
+        os.environ.get("TARGET_BASE_URL", "http://localhost:11434/v1"),
+        "TARGET_API_KEY",
+        False,
+    )
+
+
 def _mock(model, system, prompt, temperature, seed, json_mode):
-    """Offline stand-ins for quick testing. Generat and verifier return mock JSON; target gets the 500 boundary wrong unless the task is English."""
-    
+    """Offline stand-ins for quick testing. Generate and verifier return mock JSON; target gets the 500 boundary wrong unless the task is English."""
+
+    if "DRAFT_JSON:" in prompt and "END_DRAFT" in prompt:
+        raw = prompt.split("DRAFT_JSON:", 1)[1].split("END_DRAFT", 1)[0].strip()
+        try:
+            draft = json.loads(raw)
+        except json.JSONDecodeError:
+            return json.dumps({"notes": ["mock critic could not read the draft"]})
+        kept = {key: draft[key] for key in ("facts", "function_name", "tests", "questions", "tasks") if key in draft}
+        kept["notes"] = ["mock critic left the draft unchanged"]
+        return json.dumps(kept)
+
     # Fact verifier (from verify_answer.py)
     if "strict fact verifier" in prompt:
         facts = prompt.split("REQUIRED FACTS:\n")[1].split("\n\nANSWER:\n")[0].splitlines()
@@ -145,25 +209,36 @@ def _mock(model, system, prompt, temperature, seed, json_mode):
     return "Mock response" if not json_mode else json.dumps({"status": "mock", "message": "Mock response"})
 
 
-PROVIDERS = {"gemini": _gemini, "anthropic": _anthropic, "openai": _openai, "mock": _mock}
+PROVIDERS = {
+    "gemini": _gemini,
+    "anthropic": _anthropic,
+    "openai": _openai,
+    "grok": _grok,
+    "ollama": _ollama,
+    "mock": _mock,
+}
 
 
 def role_config(role):
     provider, model = DEFAULTS[role]
     provider = os.environ.get(role.upper() + "_PROVIDER", provider)
     model = os.environ.get(role.upper() + "_MODEL", model)
+    if role == "dispute" and provider in ("", "off"):
+        return "off", "off"
     return provider, model
 
 
 def complete(role, prompt, system=None, temperature=0.0, seed=0, json_mode=False):
     provider, model = role_config(role)
+    if role == "target" and provider not in ("mock", "ollama"):
+        return _target(model, system, prompt, temperature, seed, json_mode)
     if provider not in PROVIDERS:
         raise LLMError("Unknown provider %r for %s" % (provider, role))
     return PROVIDERS[provider](model, system, prompt, temperature, seed, json_mode)
 
 
 def parse_json(text):
-    text = text.strip()
+    text = re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()
     fenced = re.search(r"```(?:json)?\s*(.*?)```", text, re.S)
     if fenced:
         text = fenced.group(1).strip()

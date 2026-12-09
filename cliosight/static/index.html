@@ -39,7 +39,7 @@
     h1, h2, h3 { font-family: Palatino, "Iowan Old Style", Georgia, serif; font-weight: 600; }
     h1 { margin: 0; font-size: 2.6rem; letter-spacing: -0.03em; }
     .lede { margin: 0.35rem 0 0; max-width: 42rem; color: var(--muted); }
-    .models { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    .models { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem; }
     .card, .panel, aside {
       background: var(--card);
       border: 1px solid var(--line);
@@ -107,13 +107,13 @@
   <header>
     <p class="kicker">Multilingual reliability bench</p>
     <h1>Cliosight</h1>
-    <p class="lede">The CLI is still there. This page runs the same pipeline and lets you choose which model writes the tests and which model checks the answers.</p>
+    <p class="lede">The CLI is still there. Drafter, critic, verifier, and dispute audit each use a different vendor. The target stays a single model.</p>
   </header>
 
   <section class="models">
     <article class="card">
       <h2>Adversary</h2>
-      <p class="role">Writes facts, questions, tasks, and executable tests from each banking rule.</p>
+      <p class="role">Stage 1 drafter. Writes facts, questions, tasks, and executable tests. A fast model is enough.</p>
       <label for="adversary-choice">Model</label>
       <select id="adversary-choice"></select>
       <div id="adversary-custom" class="row hidden">
@@ -129,8 +129,25 @@
       <p id="adversary-hint" class="hint"></p>
     </article>
     <article class="card">
+      <h2>Critic</h2>
+      <p class="role">Stage 2, a different vendor from the drafter. Checks the draft against the source rule. It may correct defects, not invent a better rule.</p>
+      <label for="critic-choice">Model</label>
+      <select id="critic-choice"></select>
+      <div id="critic-custom" class="row hidden">
+        <div>
+          <label for="critic-provider">Provider</label>
+          <select id="critic-provider"></select>
+        </div>
+        <div>
+          <label for="critic-model">Model id</label>
+          <input id="critic-model" spellcheck="false" placeholder="gpt-4.1">
+        </div>
+      </div>
+      <p id="critic-hint" class="hint"></p>
+    </article>
+    <article class="card">
       <h2>Verifier</h2>
-      <p class="role">Checks whether an answer contains the required facts. Code is still executed locally.</p>
+      <p class="role">Checks whether an answer contains the required facts. Code is still executed locally. Dispute audit is on, from a different vendor, and can only flag disagreement.</p>
       <label for="verifier-choice">Model</label>
       <select id="verifier-choice"></select>
       <div id="verifier-custom" class="row hidden">
@@ -144,6 +161,19 @@
         </div>
       </div>
       <p id="verifier-hint" class="hint"></p>
+      <label for="dispute-choice">Dispute audit</label>
+      <select id="dispute-choice"></select>
+      <div id="dispute-custom" class="row hidden">
+        <div>
+          <label for="dispute-provider">Provider</label>
+          <select id="dispute-provider"></select>
+        </div>
+        <div>
+          <label for="dispute-model">Model id</label>
+          <input id="dispute-model" spellcheck="false" placeholder="grok-4.7">
+        </div>
+      </div>
+      <p id="dispute-hint" class="hint"></p>
     </article>
   </section>
 
@@ -165,7 +195,7 @@
 
       <section id="step-generate">
         <h2>Generate tests</h2>
-        <p class="meta">Reads every .md and .txt rule, using the adversary selected above.</p>
+        <p class="meta">Reads every .md and .txt rule. The adversary drafts, then the critic checks the draft. A rejected critique keeps the draft for review.</p>
         <ul id="rules"></ul>
         <div class="toolbar"><button id="generate" type="button">Generate</button></div>
       </section>
@@ -299,11 +329,15 @@
 
     function setHint(role) {
       const selection = readRole(role);
+      const hint = document.getElementById(role + "-hint");
+      hint.className = "hint";
+      if (selection.provider === "off") {
+        hint.textContent = "Off. This skips the audit. The default is one dispute model from a different vendor.";
+        return;
+      }
       const provider = state.config.providers[selection.provider];
       const key = provider && provider.key;
-      const hint = document.getElementById(role + "-hint");
       let text = "Will call " + selection.provider + " / " + (selection.model || "…");
-      hint.className = "hint";
       if (selection.provider === "mock") {
         text += ". No API key. Offline stand-in, not evidence.";
       } else if (key && !state.config.keys[key]) {
@@ -312,6 +346,15 @@
       } else if (key) {
         text += ". " + key + " is set.";
         hint.className = "hint ok";
+      }
+      if (selection.provider !== "mock" && selection.provider !== "off") {
+        const shared = ["adversary", "critic", "verifier", "dispute"].filter((other) => {
+          return other !== role && readRole(other).provider === selection.provider;
+        });
+        if (shared.length) {
+          text += " Same vendor as " + shared.join(" and ") + ". Each role should use a different vendor.";
+          hint.className = "hint warn";
+        }
       }
       hint.textContent = text;
     }
@@ -332,9 +375,15 @@
       root.innerHTML = payload.items.map((item) => {
         const questions = Object.entries(item.questions || {}).map(([lang, text]) =>
           "<li><strong>" + esc(lang) + "</strong> " + esc(text) + "</li>").join("");
+        const critique = item.critique || {};
+        const critiqueText = critique.accepted === true
+          ? "Critique accepted"
+          : critique.accepted === false
+            ? "Critique rejected: " + (critique.reason || "draft kept")
+            : "No critique recorded";
         return "<article class='item'><h3>" + esc(item.rule_id) + "</h3><p class='meta'>" +
           (item.reviewed ? "Reviewed" : "Not reviewed") + " · " + esc(item.function_name) +
-          " · " + item.test_count + " tests</p><ul>" +
+          " · " + item.test_count + " tests · " + esc(critiqueText) + "</p><ul>" +
           (item.facts || []).map((fact) => "<li>" + esc(fact) + "</li>").join("") +
           "</ul><ul>" + questions + "</ul></article>";
       }).join("");
@@ -347,7 +396,7 @@
       document.getElementById("results").innerHTML = payload.records.map((row) =>
         "<div class='result'><strong>" + esc(row.rule_id) + "</strong> " +
         esc(row.lang) + " / " + esc(row.kind) + " <span class='" + (row.pass ? "pass" : "fail") + "'>" +
-        (row.pass ? "PASS" : "FAIL") + "</span><div class='meta'>" + esc(row.detail) + "</div></div>"
+        (row.pass ? "PASS" : (row.disputed ? "DISPUTED" : "FAIL")) + "</span><div class='meta'>" + esc(row.detail) + "</div></div>"
       ).join("");
     }
 
@@ -412,7 +461,12 @@
       setBusy(true);
       document.getElementById("save-status").textContent = "";
       try {
-        await postJSON("/api/config", { adversary: readRole("adversary"), verifier: readRole("verifier") });
+        await postJSON("/api/config", {
+          adversary: readRole("adversary"),
+          critic: readRole("critic"),
+          verifier: readRole("verifier"),
+          dispute: readRole("dispute")
+        });
         await postJSON("/api/job", {
           action: action,
           temperature: Number(document.getElementById("temperature").value),
@@ -429,15 +483,16 @@
       try {
         const data = await postJSON("/api/config", {
           adversary: readRole("adversary"),
-          verifier: readRole("verifier")
+          critic: readRole("critic"),
+          verifier: readRole("verifier"),
+          dispute: readRole("dispute")
         });
         state.config.keys = data.config.keys;
-        state.config.adversary.provider = data.saved.adversary.provider;
-        state.config.adversary.model = data.saved.adversary.model;
-        state.config.verifier.provider = data.saved.verifier.provider;
-        state.config.verifier.model = data.saved.verifier.model;
-        setHint("adversary");
-        setHint("verifier");
+        ["adversary", "critic", "verifier", "dispute"].forEach((role) => {
+          state.config[role].provider = data.saved[role].provider;
+          state.config[role].model = data.saved[role].model;
+          setHint(role);
+        });
         document.getElementById("save-status").textContent = "Saved for this server.";
       } catch (error) {
         document.getElementById("save-status").textContent = error.message;
@@ -454,22 +509,25 @@
     }
 
     function useMocks() {
-      ["adversary", "verifier"].forEach((role) => {
+      ["adversary", "critic", "verifier"].forEach((role) => {
         document.getElementById(role + "-choice").value = "mock|mock";
         toggleCustom(role);
         setHint(role);
       });
+      document.getElementById("dispute-choice").value = "mock|mock";
+      toggleCustom("dispute");
+      setHint("dispute");
       save();
     }
 
     async function boot() {
       state.config = await getJSON("/api/meta");
-      fillRole("adversary");
-      fillRole("verifier");
+      ["adversary", "critic", "verifier", "dispute"].forEach(fillRole);
+      ["adversary", "critic", "verifier", "dispute"].forEach(setHint);
       const target = state.config.target;
       document.getElementById("target").textContent =
         "Target under test: " + target.provider + " / " + target.model +
-        ". Change it with TARGET_PROVIDER and TARGET_MODEL, then restart the UI. API keys stay in the environment and are never shown here.";
+        ". One target at a time. Change it with TARGET_PROVIDER and TARGET_MODEL, then restart the UI. There is no target queue. API keys stay in the environment and are never shown here.";
       renderRules();
       await refreshPanels();
       const job = await getJSON("/api/job");
@@ -479,7 +537,7 @@
       }
     }
 
-    ["adversary", "verifier"].forEach((role) => {
+    ["adversary", "critic", "verifier", "dispute"].forEach((role) => {
       document.getElementById(role + "-choice").addEventListener("change", () => {
         toggleCustom(role);
         setHint(role);
