@@ -1,6 +1,32 @@
 # ghci-hack-2027 — Cliosight
 
-The demo write-up of the Aya late-fee run and the finalized model roles is in [README.txt](README.txt).
+The demo write-up of the Aya late-fee run and the finalized model roles is in [README.txt](README.txt). The raw log is [docs/findings/fresh_language_log.json](docs/findings/fresh_language_log.json).
+
+## Demo lineup
+
+One target at a time. This is the lineup used for the logged demo, not the cloud default in code.
+
+| Step | Role | Model |
+|---|---|---|
+| 1 | Adversary | `frob/sarvam:30b` |
+| 2 | Critic | `qwen3:8b` |
+| 3 | Review | human |
+| 4 | Target | `aya-expanse:8b` |
+| 5 | Verifier | `gemma3:4b`, after the number gate |
+| 6 | Dispute | `phi4`, flag only |
+
+`nemotron-3-nano:4b` is only a spare drafter. Claude Sonnet 4.5, GPT-4.1, Gemini 2.5 Pro, and Grok 4.7 are other targets, not used in the logged run. Gemini 2.5 Pro is the suggested closed-source reviewer, and it must not be the target in the same run.
+
+The logged run did not call Sarvam, Qwen, Gemma, or Phi-4. The case was written from `rules/late_fee_calculator.md`. Only Aya was called, at temperature 0.0 and seed 0. Code was executed locally.
+
+| Language | Result |
+|---|---|
+| English | 10/10 pass |
+| Hindi | 10/10 pass |
+| Kannada | 1/10 pass |
+| Hinglish | 2/10 pass |
+
+Aya kept the inclusive bounds in English and Hindi. In Kannada it dropped most fees to 0. In Hinglish it invented percentage-style amounts. This is one rule, not a full bench run.
 
 **Cliosight**: Multilingual stress-testing agent for GenAI reliability on banking rules. It checks whether a weak target model keeps the same rule across English, Hindi, Kannada and Hinglish, in both explanations and generated code.
 
@@ -79,10 +105,12 @@ export XAI_API_KEY=...            # dispute audit (Grok), on by default
 export TARGET_API_KEY=...          # one target at a time; there is no target queue
 # Defaults: adversary gemini-2.5-flash, critic gpt-4.1, verifier claude-sonnet-4-5,
 #           dispute grok-4.7, target mai-code-2
-# Local Ollama, no keys: set every bench role PROVIDER=ollama and
-#   ADVERSARY_MODEL=nemotron-3-nano:4b CRITIC_MODEL=qwen3:8b
-#   VERIFIER_MODEL=gemma3:4b DISPUTE_MODEL=phi4
-#   TARGET_PROVIDER=ollama TARGET_MODEL=nemotron-3-nano:4b
+# Local demo lineup, no keys. Cloud defaults above are unchanged.
+#   ADVERSARY_PROVIDER=ollama ADVERSARY_MODEL=frob/sarvam:30b
+#   CRITIC_PROVIDER=ollama CRITIC_MODEL=qwen3:8b
+#   VERIFIER_PROVIDER=ollama VERIFIER_MODEL=gemma3:4b
+#   DISPUTE_PROVIDER=ollama DISPUTE_MODEL=phi4
+#   TARGET_PROVIDER=ollama TARGET_MODEL=aya-expanse:8b
 #   OLLAMA_BASE_URL=http://127.0.0.1:11434
 ```
 
