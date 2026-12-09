@@ -220,6 +220,17 @@ python3 -m unittest discover tests
 
 Unit tests cover code verification, fact extraction, boundary detection, and report generation.
 
+## Next improvements
+
+The write-up is ahead of the code. These are the gaps to close, in order:
+
+1. Make the local lineup the code default. A plain `python3 -m cliosight.cli run` still looks for the old cloud models unless the environment variables above are set.
+2. Save the target in the UI config. `runs/ui_config.json` stores the adversary, critic, verifier, and dispute model, but not the target. Aya, Sarvam, and Nemotron should be in the dropdowns.
+3. Run one full pass, not only the hand-written case. The logged run never called Sarvam, Qwen, Gemma, or Phi-4. Generate the late-fee tests with Sarvam, let Qwen critique them, approve them, then run Aya.
+4. Show the executed function, not Phi-4's opinion. Phi-4 cannot read Kannada, so a dispute flag is not proof. Keep Phi-4 off for the live demo, or label it as unused.
+5. Add the home-loan and deposit rules only after the late-fee pass is clean. One finished rule is stronger than three unfinished ones.
+6. Fix the mock drafter before anyone uses the offline path. Its canned late-fee facts can contradict the real Aya log.
+
 ## Why This Matters
 
 Trust in AI is now infrastructure. The tools that test it are far scarcer than the tools that build it. This tool:
