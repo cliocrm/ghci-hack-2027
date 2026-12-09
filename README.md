@@ -39,7 +39,7 @@ Outline of the solution.
 	•	Harm: A wrong explanation misleads people, and wrong code misapplies the rule every time it runs.     
 	•	Solution: An agentic workflow where specialised agents plan, probe, verify, and report, with deterministic tests as the final judge. This tool checks whether a model keeps the same rule across all four languages.   
 	•	Doc-grounded testing: most tools check generic bugs. Few auto-generate tests from specific, private, or newer docs to find where a model's knowledge is missing.      
-	•	Flow: Source rule → adversary → bilingual review → test harness → target model → verifiers → failure report.      
+	•	Flow: Source rule → adversary draft → critic → human review → one target → code execution and answer verifier → optional dispute flag → failure report.      
 	•	Impact: Useful for teams in banking, insurance, government services, and edtech, where one rule mistranslated or miscoded affects many people. Inclusive, private and scalable to other Indian and international languages. The data sources can also be extended to images (for OCR), plain images, audio, and video. For this prototype, we will try to cover text from files and HTML apart from code.     
 	•	Unfair advantages: Blind-spot map plus fix, local open-source targets and an agentic version of the workflow.    
 While our prototype will try to cover everything mentioned above, we will start with the base pipeline using lighter frameworks in a lean tech stack. The adversary is two stages, a drafter and a critic, each from a different vendor. The verifier and the dispute audit are two more vendors. A dispute can flag disagreement but cannot upgrade a failure. The target stays one model at a time.    
@@ -67,7 +67,9 @@ Full documentation in `docs/findings/`: [INDEX.md](docs/findings/INDEX.md) for n
 
 This tool exposes where GenAI fails: **test systems for reliability, bias, fairness, and safety**, then help fix what you find.
 
-**Flow**: PRD (Product Requirements Document) → test generation (Gemini) → human review → harness → target model (MAI Code 2) → verifiers (Claude for answers, execution for code) → failure report → agentic fix proposals and recovery measurement.
+**Flow**: PRD → adversary draft → critic → human review → one target → code execution plus an answer verifier → optional dispute flag → failure report → agentic fix proposals.
+
+The code defaults, if you set no environment variables, are Gemini 2.5 Flash (adversary), GPT-4.1 (critic), Claude Sonnet 4.5 (verifier), Grok 4.7 (dispute), and MAI Code 2 (target). The logged demo did not use those defaults. It used the local lineup above.
 
 ## Included Banking PRDs
 
@@ -123,7 +125,7 @@ python3 -m cliosight.cli ui
 # optional: python3 -m cliosight.cli ui --open
 ```
 
-Open http://127.0.0.1:8765. Pick a listed model or a custom id for each role, then generate, review, run, and report from the page. Choices are saved in `runs/ui_config.json` and applied as `ADVERSARY_*`, `CRITIC_*`, `VERIFIER_*`, and `DISPUTE_*` for that server process only. Defaults are four vendors: Gemini, OpenAI, Anthropic, and Grok. Use **Use offline mocks** when you have no API keys. The target is still one model from `TARGET_PROVIDER` and `TARGET_MODEL`, and that client is separate from the OpenAI critic. There is no target queue.
+Open http://127.0.0.1:8765. Pick a listed model or a custom id for the adversary, critic, verifier, and dispute audit, then generate, review, run, and report from the page. Those four choices are saved in `runs/ui_config.json` for that server process only. The target is not in that file. Set `TARGET_PROVIDER` and `TARGET_MODEL` before starting the UI. Code defaults are Gemini, OpenAI, Anthropic, and Grok. The demo lineup is the local table above, and Sarvam or Aya may appear as a custom model id. Use **Use offline mocks** when you have no API keys. There is no target queue.
 
 ## Run
 
@@ -150,36 +152,36 @@ python3 -m cliosight.cli agent-run
 ## How It Works
 
 ### 1. Adversary, then critic
-The drafter (Gemini 2.5 Flash by default) reads each PRD and generates:
+The drafter (Gemini 2.5 Flash in the code default, Sarvam 30B in the demo lineup) reads each PRD and generates:
 - 3-6 required facts (atomic, verifiable)
 - Python function name and test cases (8-12, covering all boundaries)
 - Questions in en/hi/kn/hinglish asking the model to explain the rule
 - Tasks in en/hi/kn/hinglish asking the model to implement the rule
 
-The critic (OpenAI GPT-4.1 by default) then checks that draft against the source rule. It may correct a wrong threshold, an inclusive/exclusive mistake, or a translation that changed the meaning. It may not invent numbers that are not in the rule. If the critique fails that check, the draft is kept and the rejection is recorded for review. Human review still freezes the set before anything is sent to the target.
+The critic (GPT-4.1 in the code default, Qwen3 8B in the demo lineup) then checks that draft against the source rule. It may correct a wrong threshold, an inclusive/exclusive mistake, or a translation that changed the meaning. It may not invent numbers that are not in the rule. If the critique fails that check, the draft is kept and the rejection is recorded for review. Human review still freezes the set before anything is sent to the target.
 
 ### 2. Test Harness
-Sends each question/task to MAI Code 2 (the target), logs:
+Sends each question or task to one target. The code default is MAI Code 2. The logged demo used Aya Expanse 8B. The harness logs:
 - Exact prompt, model version, temperature, seed
 - Full response from the model
 - Verifier verdicts (pass/fail)
 
 ### 3. Verifiers (Claude + Code Execution)
 - **Code verifier**: Runs the generated function against test cases, compares output. A model does not judge code.
-- **Answer verifier**: Claude Sonnet 4.5 checks whether each required fact is present. A deterministic number gate overrides the model when a fact's numbers are missing from the answer, or when the answer introduces numbers that are not in the source rule.
-- **Dispute audit**: On by default, using Grok rather than the verifier's vendor. It can only flag a disagreement. Disagreement is not counted as a pass, and the audit model cannot upgrade a failure. Set `DISPUTE_PROVIDER=off` to skip it.
+- **Answer verifier**: Claude Sonnet 4.5 in the code default, Gemma 3 4B in the demo lineup. It checks whether each required fact is present. A deterministic number gate overrides the model when a fact's numbers are missing from the answer, or when the answer introduces numbers that are not in the source rule. The logged Aya run did not use this verifier. It executed the generated function.
+- **Dispute audit**: On by default. The code default is Grok 4.7. The demo lineup uses Phi-4. It can only flag a disagreement. Disagreement is not counted as a pass, and the audit model cannot upgrade a failure. Set `DISPUTE_PROVIDER=off` to skip it. Phi-4 is a weak Kannada reader, so a dispute flag from that model is not proof.
 
 ### 4. Report
 Breaks down by language:
 - Break rate (% of tests that failed) per language and rule
-- Cross-language inconsistencies ("correct in English, broken in Hindi")
+- Cross-language inconsistencies. The logged Aya run was correct in English and Hindi, and broken in Kannada and Hinglish.
 - Detailed failure logs with input, expected, actual, source
 
 ### 5. Agentic Orchestrator (Claude)
 Cycles through all rules autonomously:
 1. Analyzes baseline failures to find patterns
 2. Proposes targeted adversarial tests (e.g., "test exact boundary at 500 in Hindi")
-3. Generates new tests with Gemini
+3. Generates new tests with the adversary model
 4. Proposes code-level or prompt-level fixes
 5. Re-runs with the fix applied, measures recovery rate
 6. Logs hypothesis, results, fix, and recovery in structured trace
@@ -189,6 +191,8 @@ Cycles through all rules autonomously:
 - **[docs/findings/TEST_RESULTS.md](docs/findings/TEST_RESULTS.md)** — Test run results, findings, hypothesis log
 - **[docs/rules/](docs/rules/)** — Banking PRDs with business rules, acceptance criteria, test scenarios
 - **[README.md](README.md)** — This file
+- **[README.txt](README.txt)** — Demo roles and the full Aya late-fee result
+- **[docs/findings/fresh_language_log.json](docs/findings/fresh_language_log.json)** — Prompts, responses, and failed tests from that run
 
 ## Offline Demo
 
@@ -200,7 +204,7 @@ python3 -m cliosight.cli run
 python3 -m cliosight.cli agent-run
 ```
 
-The mock target is a scripted stand-in that gets the Rs 500 boundary wrong outside English, so results show cross-language inconsistencies. The mock drafter can also invent a number, in which case the critic rejects that draft and the review step shows the rejection. Numbers are not evidence; use with real APIs for actual testing.
+The mock target is a scripted stand-in. It is not the Aya result above. The saved mock run in `runs/results.json` also misses a fee boundary in English, so do not describe it as an English-only pass. The mock drafter can invent a number, in which case the critic rejects that draft and the review step shows the rejection. Mock numbers are not evidence. The Aya log is the evidence for the Kannada and Hinglish failure.
 
 ## Tests
 
