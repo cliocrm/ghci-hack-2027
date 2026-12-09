@@ -4,7 +4,7 @@ The demo write-up of the Aya late-fee run and the finalized model roles is in [R
 
 ## Demo lineup
 
-One target at a time. This is the lineup used for the logged demo, not the cloud default in code.
+One target at a time. These local models are the lineup. No API key is used.
 
 | Step | Role | Model |
 |---|---|---|
@@ -15,7 +15,7 @@ One target at a time. This is the lineup used for the logged demo, not the cloud
 | 5 | Verifier | `gemma3:4b`, after the number gate |
 | 6 | Dispute | `phi4`, flag only |
 
-`nemotron-3-nano:4b` is only a spare drafter. Claude Sonnet 4.5, GPT-4.1, Gemini 2.5 Pro, and Grok 4.7 are other targets, not used in the logged run. Gemini 2.5 Pro is the suggested closed-source reviewer, and it must not be the target in the same run.
+`nemotron-3-nano:4b` is only a spare drafter if Sarvam is too slow. The logged run called only Aya. Review is a person, not a model.
 
 The logged run did not call Sarvam, Qwen, Gemma, or Phi-4. The case was written from `rules/late_fee_calculator.md`. Only Aya was called, at temperature 0.0 and seed 0. Code was executed locally.
 
@@ -42,7 +42,7 @@ Outline of the solution.
 	•	Flow: Source rule → adversary draft → critic → human review → one target → code execution and answer verifier → optional dispute flag → failure report.      
 	•	Impact: Useful for teams in banking, insurance, government services, and edtech, where one rule mistranslated or miscoded affects many people. Inclusive, private and scalable to other Indian and international languages. The data sources can also be extended to images (for OCR), plain images, audio, and video. For this prototype, we will try to cover text from files and HTML apart from code.     
 	•	Unfair advantages: Blind-spot map plus fix, local open-source targets and an agentic version of the workflow.    
-While our prototype will try to cover everything mentioned above, we will start with the base pipeline using lighter frameworks in a lean tech stack. The adversary is two stages, a drafter and a critic, each from a different vendor. The verifier and the dispute audit are two more vendors. A dispute can flag disagreement but cannot upgrade a failure. The target stays one model at a time.    
+The prototype runs locally. The adversary is two stages, a drafter and a critic. The verifier and the dispute audit are two more local models. A dispute can flag disagreement but cannot upgrade a failure. The target stays one model at a time.    
 
 ## 🎯 For Judges: Quick Start
 
@@ -53,9 +53,14 @@ Then choose your path:
 - **10 min**: See sample output — [SAMPLE_RESULTS.md](docs/findings/SAMPLE_RESULTS.md)
 - **15 min**: Understand evaluation criteria — [JUDGES_CHECKLIST.md](docs/findings/JUDGES_CHECKLIST.md)
 
-**TL;DR** (no API keys needed):
+**TL;DR** (local models, Ollama already running):
 ```bash
-export TARGET_PROVIDER=mock VERIFIER_PROVIDER=mock ADVERSARY_PROVIDER=mock CRITIC_PROVIDER=mock DISPUTE_PROVIDER=mock
+export ADVERSARY_PROVIDER=ollama ADVERSARY_MODEL=frob/sarvam:30b
+export CRITIC_PROVIDER=ollama CRITIC_MODEL=qwen3:8b
+export VERIFIER_PROVIDER=ollama VERIFIER_MODEL=gemma3:4b
+export DISPUTE_PROVIDER=ollama DISPUTE_MODEL=phi4
+export TARGET_PROVIDER=ollama TARGET_MODEL=aya-expanse:8b
+export OLLAMA_BASE_URL=http://127.0.0.1:11434
 python3 -m cliosight.cli generate && python3 -m cliosight.cli review --approve && python3 -m cliosight.cli run && python3 -m cliosight.cli report
 ```
 
@@ -69,7 +74,7 @@ This tool exposes where GenAI fails: **test systems for reliability, bias, fairn
 
 **Flow**: PRD → adversary draft → critic → human review → one target → code execution plus an answer verifier → optional dispute flag → failure report → agentic fix proposals.
 
-The code defaults, if you set no environment variables, are Gemini 2.5 Flash (adversary), GPT-4.1 (critic), Claude Sonnet 4.5 (verifier), Grok 4.7 (dispute), and MAI Code 2 (target). The logged demo did not use those defaults. It used the local lineup above.
+Every role in that flow is a local Ollama model from the lineup above. The logged demo called only the target.
 
 ## Included Banking PRDs
 
@@ -99,21 +104,22 @@ Each PRD includes:
 
 ## Setup (Python 3.9+, stdlib only)
 
+Install Ollama, pull the six local models, and start it. No API key is required.
+
 ```bash
-export GEMINI_API_KEY=...          # adversary drafter (Gemini)
-export OPENAI_API_KEY=...          # critic (OpenAI). Not the target key.
-export ANTHROPIC_API_KEY=...       # verifier (Anthropic) + coordinator (agent)
-export XAI_API_KEY=...            # dispute audit (Grok), on by default
-export TARGET_API_KEY=...          # one target at a time; there is no target queue
-# Defaults: adversary gemini-2.5-flash, critic gpt-4.1, verifier claude-sonnet-4-5,
-#           dispute grok-4.7, target mai-code-2
-# Local demo lineup, no keys. Cloud defaults above are unchanged.
-#   ADVERSARY_PROVIDER=ollama ADVERSARY_MODEL=frob/sarvam:30b
-#   CRITIC_PROVIDER=ollama CRITIC_MODEL=qwen3:8b
-#   VERIFIER_PROVIDER=ollama VERIFIER_MODEL=gemma3:4b
-#   DISPUTE_PROVIDER=ollama DISPUTE_MODEL=phi4
-#   TARGET_PROVIDER=ollama TARGET_MODEL=aya-expanse:8b
-#   OLLAMA_BASE_URL=http://127.0.0.1:11434
+ollama serve
+ollama pull frob/sarvam:30b
+ollama pull qwen3:8b
+ollama pull gemma3:4b
+ollama pull phi4
+ollama pull aya-expanse:8b
+ollama pull nemotron-3-nano:4b
+export ADVERSARY_PROVIDER=ollama ADVERSARY_MODEL=frob/sarvam:30b
+export CRITIC_PROVIDER=ollama CRITIC_MODEL=qwen3:8b
+export VERIFIER_PROVIDER=ollama VERIFIER_MODEL=gemma3:4b
+export DISPUTE_PROVIDER=ollama DISPUTE_MODEL=phi4
+export TARGET_PROVIDER=ollama TARGET_MODEL=aya-expanse:8b
+export OLLAMA_BASE_URL=http://127.0.0.1:11434
 ```
 
 ## Local UI
@@ -125,7 +131,7 @@ python3 -m cliosight.cli ui
 # optional: python3 -m cliosight.cli ui --open
 ```
 
-Open http://127.0.0.1:8765. Pick a listed model or a custom id for the adversary, critic, verifier, and dispute audit, then generate, review, run, and report from the page. Those four choices are saved in `runs/ui_config.json` for that server process only. The target is not in that file. Set `TARGET_PROVIDER` and `TARGET_MODEL` before starting the UI. Code defaults are Gemini, OpenAI, Anthropic, and Grok. The demo lineup is the local table above, and Sarvam or Aya may appear as a custom model id. Use **Use offline mocks** when you have no API keys. There is no target queue.
+Open http://127.0.0.1:8765. Set the local target environment variables above before starting the page. The page can choose the adversary, critic, verifier, and dispute model. Those four choices are saved in `runs/ui_config.json` for that server process only. The target is not saved there. Sarvam and Aya may appear as custom model ids. There is no target queue.
 
 ## Run
 
@@ -152,24 +158,24 @@ python3 -m cliosight.cli agent-run
 ## How It Works
 
 ### 1. Adversary, then critic
-The drafter (Gemini 2.5 Flash in the code default, Sarvam 30B in the demo lineup) reads each PRD and generates:
+The drafter, Sarvam 30B, reads each PRD and generates:
 - 3-6 required facts (atomic, verifiable)
 - Python function name and test cases (8-12, covering all boundaries)
 - Questions in en/hi/kn/hinglish asking the model to explain the rule
 - Tasks in en/hi/kn/hinglish asking the model to implement the rule
 
-The critic (GPT-4.1 in the code default, Qwen3 8B in the demo lineup) then checks that draft against the source rule. It may correct a wrong threshold, an inclusive/exclusive mistake, or a translation that changed the meaning. It may not invent numbers that are not in the rule. If the critique fails that check, the draft is kept and the rejection is recorded for review. Human review still freezes the set before anything is sent to the target.
+The critic, Qwen3 8B, then checks that draft against the source rule. It may correct a wrong threshold, an inclusive/exclusive mistake, or a translation that changed the meaning. It may not invent numbers that are not in the rule. If the critique fails that check, the draft is kept and the rejection is recorded for review. Human review still freezes the set before anything is sent to the target.
 
 ### 2. Test Harness
-Sends each question or task to one target. The code default is MAI Code 2. The logged demo used Aya Expanse 8B. The harness logs:
+Sends each question or task to one local target. This demo uses Aya Expanse 8B. The harness logs:
 - Exact prompt, model version, temperature, seed
 - Full response from the model
 - Verifier verdicts (pass/fail)
 
-### 3. Verifiers (Claude + Code Execution)
-- **Code verifier**: Runs the generated function against test cases, compares output. A model does not judge code.
-- **Answer verifier**: Claude Sonnet 4.5 in the code default, Gemma 3 4B in the demo lineup. It checks whether each required fact is present. A deterministic number gate overrides the model when a fact's numbers are missing from the answer, or when the answer introduces numbers that are not in the source rule. The logged Aya run did not use this verifier. It executed the generated function.
-- **Dispute audit**: On by default. The code default is Grok 4.7. The demo lineup uses Phi-4. It can only flag a disagreement. Disagreement is not counted as a pass, and the audit model cannot upgrade a failure. Set `DISPUTE_PROVIDER=off` to skip it. Phi-4 is a weak Kannada reader, so a dispute flag from that model is not proof.
+### 3. Verifiers
+- **Code verifier**: Runs the generated function against test cases and compares output. A model does not judge code.
+- **Answer verifier**: Gemma 3 4B checks whether each required fact is present. A deterministic number gate overrides the model when a fact's numbers are missing from the answer, or when the answer introduces numbers that are not in the source rule. The logged Aya run did not use Gemma. It executed the generated function.
+- **Dispute audit**: Phi-4 can only flag a disagreement. Disagreement is not counted as a pass, and Phi-4 cannot upgrade a failure. Phi-4 is a weak Kannada reader, so its flag is not proof. Set `DISPUTE_PROVIDER=off` to skip it.
 
 ### 4. Report
 Breaks down by language:
@@ -177,7 +183,7 @@ Breaks down by language:
 - Cross-language inconsistencies. The logged Aya run was correct in English and Hindi, and broken in Kannada and Hinglish.
 - Detailed failure logs with input, expected, actual, source
 
-### 5. Agentic Orchestrator (Claude)
+### 5. Agentic orchestrator
 Cycles through all rules autonomously:
 1. Analyzes baseline failures to find patterns
 2. Proposes targeted adversarial tests (e.g., "test exact boundary at 500 in Hindi")
@@ -204,7 +210,7 @@ python3 -m cliosight.cli run
 python3 -m cliosight.cli agent-run
 ```
 
-The mock target is a scripted stand-in. It is not the Aya result above. The saved mock run in `runs/results.json` also misses a fee boundary in English, so do not describe it as an English-only pass. The mock drafter can invent a number, in which case the critic rejects that draft and the review step shows the rejection. Mock numbers are not evidence. The Aya log is the evidence for the Kannada and Hinglish failure.
+A scripted mock can run the same commands with every `PROVIDER` set to `mock`. That stand-in is not the Aya result. The Aya log is the evidence for the Kannada and Hinglish failure.
 
 ## Tests
 
