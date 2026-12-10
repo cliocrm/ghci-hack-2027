@@ -1,6 +1,6 @@
 # ghci-hack-2027 — Cliosight
 
-**Cliosight**: Multilingual stress-testing agent for GenAI reliability on banking rules. It checks whether a weak target model keeps the same rule across English, Hindi, Kannada and Hinglish, in both explanations and generated code. 	
+**Cliosight GenAI Stress Tester**: Multilingual stress-testing agent for GenAI reliability on banking rules. It checks whether a weak target model keeps the same rule across English, Hindi, Kannada and Hinglish, in both explanations and generated code. 	
 
 Summary
 =======
